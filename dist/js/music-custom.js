@@ -1,12 +1,13 @@
+import { catalog, revision } from './music-index.js?v=61';
+
 const maxSize = 2 * 1024 * 1024;
 const searchAliases = new Map([
   ['致爱丽丝', 'Fur Elise'], ['欢乐颂', 'Ode to Joy'], ['小星星', 'Twinkle Twinkle Little Star'],
   ['卡农', 'Pachelbel Canon'], ['茉莉花', 'Mo Li Hua'], ['生日快乐', 'Happy Birthday to You'],
+  ['月光奏鸣曲','Moonlight Sonata'], ['天空之城','Castle in the Sky'], ['千与千寻','Spirited Away'], ['今夜无人入睡','Nessun dorma'],
 ]);
 
-async function searchScores(query, signal) {
-  const terms = (searchAliases.get(query) || query).replace(/[^\p{L}\p{N}\s'-]/gu, ' ').trim();
-  if (!terms) return [];
+async function commonsScores(terms, signal) {
   const api = new URL('https://commons.wikimedia.org/w/api.php');
   api.search = new URLSearchParams({
     action:'query', format:'json', formatversion:'2', origin:'*',
@@ -24,14 +25,83 @@ async function searchScores(query, signal) {
     const url = new URL(file.url);
     if (url.origin !== 'https://upload.wikimedia.org') return [];
     url.search = '';
-    return [{ title:page.title.slice(5).replace(/\.midi?$/i, ''), url:url.href,
+    return [{ provider:'维基共享资源', title:page.title.slice(5).replace(/\.midi?$/i, ''), url:url.href,
       source:'https://commons.wikimedia.org/wiki/' + encodeURIComponent(page.title.replaceAll(' ', '_')) }];
   });
 }
 
-function synthesize(bytes, signal, progress) {
+async function archiveScores(terms, signal) {
+  const api = new URL('https://archive.org/advancedsearch.php');
+  api.search = new URLSearchParams([
+    ['q','format:MIDI AND "' + terms + '"'], ['output','json'], ['rows','8'],
+    ['fl[]','identifier'], ['fl[]','title'],
+  ]).toString();
+  const options = {signal, credentials:'omit'};
+  const response = await fetch(api,options);
+  if (!response.ok) throw Error('互联网档案馆暂时不可用。');
+  const data = await response.json();
+  if (!Array.isArray(data.response?.docs)) throw Error('互联网档案馆暂时不可用。');
+  const words = terms.toLowerCase().split(/\s+/).filter(word => word.length > 1 && !['the','and','by'].includes(word));
+  const rank = title => words.filter(word => title.toLowerCase().includes(word)).length;
+  const matches = await Promise.allSettled(data.response.docs
+    .filter(item => /^[\w.-]+$/.test(item.identifier) && typeof item.title === 'string')
+    .sort((a,b) => rank(b.title)-rank(a.title))
+    .slice(0,5).map(async item => {
+      const response = await fetch('https://archive.org/metadata/' + item.identifier, options);
+      if (!response.ok) return [];
+      const { files = [] } = await response.json();
+      return files.filter(file => /\.(?:midi?|kar)$/i.test(file.name) && !file.private && Number(file.size) <= maxSize)
+        .sort((a,b) => rank(b.name)-rank(a.name))
+        .filter(file => rank(file.name) > 0 || rank(item.title) > 0)
+        .slice(0,3).map(file => ({
+          provider:'互联网档案馆',
+          title:file.name.split('/').at(-1).replace(/\.(?:midi?|kar)$/i,''),
+          source:'https://archive.org/details/' + item.identifier,
+          url:'https://archive.org/download/' + item.identifier + '/' + file.name.split('/').map(encodeURIComponent).join('/'),
+        }));
+    }));
+  return matches.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+}
+
+function billboardScores(terms) {
+  const normalize = value => value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const term = normalize(terms);
+  if (!term) return [];
+  const parts = term.split(' ').filter(Boolean);
+  return catalog.map(([title,artist,year,position]) => {
+    const song = normalize(title);
+    const artistName = normalize(artist);
+    const rank = song === term ? 4 : song.includes(term) ? 3 : artistName.includes(term) ? 2 :
+      parts.length > 1 && parts.every(part => (song+' '+artistName).split(' ').includes(part)) ? 1 : 0;
+    const stem = year+'_'+String(position).padStart(2,'0');
+    return {rank,title:title+' · '+artist,provider:'公告牌曲谱库',
+      source:'https://github.com/madelinehamilton/BiMMuDa/tree/'+revision+'/bimmuda_dataset/'+year+'/'+position,
+      url:'https://raw.githubusercontent.com/madelinehamilton/BiMMuDa/'+revision+'/bimmuda_dataset/'+year+'/'+position+'/'+stem+'_full.mid'};
+  }).filter(score=>score.rank).sort((a,b)=>b.rank-a.rank).slice(0,12);
+}
+
+export async function searchScores(query, signal, update = () => {}) {
+  const terms = (searchAliases.get(query) || query).replace(/[^\p{L}\p{N}\s'-]/gu, ' ').trim();
+  if (!terms) return [];
+  const featured = billboardScores(terms);
+  const collected = new Set();
+  function emit(scores) {
+    const added = scores.filter(score=>!collected.has(score.url));
+    added.forEach(score=>collected.add(score.url));
+    if (!signal.aborted && added.length) update(added);
+    return added;
+  }
+  emit(featured);
+  const timed = AbortSignal.timeout(8000);
+  const shortSignal = AbortSignal.any ? AbortSignal.any([signal,timed]) : timed;
+  const sources = await Promise.allSettled([commonsScores(terms,shortSignal).then(emit),archiveScores(terms,shortSignal).then(emit)]);
+  if (!featured.length && sources.every(source=>source.status === 'rejected')) throw Error('曲谱来源暂时无法连接，可以导入本地 MIDI。');
+  return [...featured,...sources.flatMap(source=>source.status === 'fulfilled' ? source.value : [])];
+}
+
+function synthesize(bytes, settings, signal, progress) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./music-render-worker.js?v=60', import.meta.url), { type:'module' });
+    const worker = new Worker(new URL('./music-render-worker.js?v=61', import.meta.url), { type:'module' });
     const cancel = () => finish(reject, new DOMException('Canceled', 'AbortError'));
     function finish(settle, data) {
       signal.removeEventListener('abort', cancel);
@@ -46,7 +116,7 @@ function synthesize(bytes, signal, progress) {
       else progress(data.progress);
     };
     worker.onerror = () => finish(reject, Error('合成引擎加载失败，请刷新后再试。'));
-    worker.postMessage(bytes, [bytes]);
+    worker.postMessage({bytes, ...settings}, [bytes]);
   });
 }
 
@@ -80,6 +150,7 @@ export function bindCustomMusic(root, addTrack) {
   }
 
   function makeTrack(title, read, source) {
+    const settings = {nasal:root.querySelector('[data-nasal]').checked, quick:root.querySelector('[data-fast]').checked};
     start(async (signal, downloaded) => {
       status.textContent = '正在读取曲谱…';
       const bytes = await read(signal);
@@ -87,14 +158,14 @@ export function bindCustomMusic(root, addTrack) {
       if (signal.aborted) throw new DOMException('Canceled','AbortError');
       if (bytes.byteLength > maxSize) throw Error('请选择 2 MB 以内的 MIDI 曲谱。');
       status.textContent = 'CHIMERA 正在合成 · 0%';
-      const { buffer, hasLyrics } = await synthesize(bytes, signal, fraction => {
+      const { buffer, hasLyrics } = await synthesize(bytes, settings, signal, fraction => {
         if (!signal.aborted) status.textContent = 'CHIMERA 正在合成 · ' + Math.floor(fraction * 100) + '%';
       });
       if (signal.aborted) return;
       addTrack({
-        title, source, vocal:hasLyrics,
-        origin:hasLyrics ? '自定义 · MIDI 歌词合成' : '自定义 · 旋律哼唱',
-        url: URL.createObjectURL(new Blob([buffer], { type:'audio/wav' })),
+        id:crypto.randomUUID(), title, source,
+        origin:(hasLyrics ? '歌词演唱' : '快速哼唱') + (settings.nasal ? ' · 轻鼻音' : ''),
+        blob: new Blob([buffer], { type:'audio/wav' }),
       });
       status.textContent = '已合成并加入播放器。';
     });
@@ -106,28 +177,44 @@ export function bindCustomMusic(root, addTrack) {
     if (!query) return;
     results.replaceChildren();
     start(async signal => {
-      status.textContent = '正在搜索维基共享资源的 MIDI 曲谱…';
-      const scores = await searchScores(query, signal);
+      status.textContent = '正在搜索维基共享资源、互联网档案馆和公告牌曲谱库…';
+      const scores = await searchScores(query, signal, matches => {
+        for (const score of matches) {
+          const row = document.createElement('li');
+          const button = document.createElement('button');
+          const source = document.createElement('a');
+          button.type = 'button';
+          button.textContent = '合成播放 · ' + score.title;
+          button.addEventListener('click', () => makeTrack(score.title, async currentSignal => {
+            try {
+              const response = await fetch(score.url, { signal:currentSignal, credentials:'omit' });
+              if (!response.ok) throw Error();
+              return response.arrayBuffer();
+            } catch {
+              if (currentSignal.aborted) throw new DOMException('Canceled','AbortError');
+              throw Error(score.provider === '互联网档案馆' ? '这个来源未允许网页直接读取，请点「下载 MIDI」后导入。' : '曲谱下载失败，可选择另一份曲谱。');
+            }
+          }, score.source));
+          source.href = score.source;
+          source.target = '_blank';
+          source.rel = 'noopener noreferrer';
+          source.textContent = score.provider + ' · 曲谱来源';
+          row.append(button, source);
+          if (score.provider === '互联网档案馆') {
+            const download = document.createElement('a');
+            download.href = score.url;
+            download.target = '_blank';
+            download.rel = 'noopener noreferrer';
+            download.textContent = '下载 MIDI';
+            row.append(download);
+          }
+          results.append(row);
+        }
+        status.textContent = '已找到 ' + results.children.length + ' 份曲谱，继续搜索中…';
+      });
       if (signal.aborted) return;
-      for (const score of scores) {
-        const row = document.createElement('li');
-        const button = document.createElement('button');
-        const source = document.createElement('a');
-        button.type = 'button';
-        button.textContent = '合成播放 · ' + score.title;
-        button.addEventListener('click', () => makeTrack(score.title, async currentSignal => {
-          const response = await fetch(score.url, { signal:currentSignal, credentials:'omit' });
-          if (!response.ok) throw Error('曲谱下载失败，可选择另一份曲谱。');
-          return response.arrayBuffer();
-        }, score.source));
-        source.href = score.source;
-        source.target = '_blank';
-        source.rel = 'noopener noreferrer';
-        source.textContent = '曲谱来源';
-        row.append(button, source);
-        results.append(row);
-      }
-      status.textContent = scores.length ? '找到 ' + scores.length + ' 份曲谱，选择一个版本合成播放。' : '未找到可用 MIDI。可试试英文曲名，或导入本地 MIDI。';
+      status.textContent = scores.length ? '找到 ' + scores.length + ' 份曲谱，选择一个版本合成播放。' : '未找到可用 MIDI。可试试英文曲名、歌手名，或导入本地 MIDI。';
+
     });
   });
 
@@ -136,7 +223,7 @@ export function bindCustomMusic(root, addTrack) {
     const file = input.files[0];
     if (!file) return;
     input.value = '';
-    makeTrack(file.name.replace(/\.midi?$/i, ''), async () => {
+    makeTrack(file.name.replace(/\.(?:midi?|kar)$/i, ''), async () => {
       if (file.size > maxSize) throw Error('请选择 2 MB 以内的 MIDI 曲谱。');
       return file.arrayBuffer();
     });

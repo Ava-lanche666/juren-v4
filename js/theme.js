@@ -1,3 +1,5 @@
+import { normalizePhoto } from './question-image.js?v=55';
+
 /* 界面风格是设备偏好；不写进加密学习数据，也不需要登录即可更换。 */
 export const THEMES = [
   { id: 'warm', name: '暖米黄', detail: '柔和纸感，适合日常阅读' },
@@ -7,10 +9,12 @@ export const THEMES = [
   { id: 'aurora', name: '极光玻璃', detail: '轻盈的雾紫色与通透层次' },
   { id: 'graphite', name: '石墨黑', detail: '沉稳深灰，精细的薄荷色点缀' },
   { id: 'revolution', name: '东方红', detail: '镰刀锤子、红色版画与继续向前的力量' },
+  { id: 'custom', name: '自定义', detail: '用自己上传的图片作为背景' },
   { id: 'plum', name: '梅', detail: '飞雪红梅、暖色纸面与冬日的静心' },
 ];
 
 const KEY = 'juren.ui.theme';
+const WALLPAPER_KEY = 'juren.ui.customWallpaper';
 const FONT_KEY = 'juren.ui.fontSize';
 const FRACTURE_KEY = 'juren.ui.glassFracture';
 const FRACTURE_OPTIONS = [
@@ -19,7 +23,7 @@ const FRACTURE_OPTIONS = [
   { id: 'ice', name: '冰裂', detail: '瓷器冰裂釉般的开片' },
   { id: 'crystal', name: '开片', detail: '更清晰的细密开片纹理' },
 ];
-const COLORS = { warm: '#f4eedf', sky: '#eaf3fa', forest: '#e9f2e8', night: '#05091b', aurora: '#eeeaf7', graphite: '#0b0e11', revolution: '#f6ece3', plum: '#f6eee6' };
+const COLORS = { warm: '#f4eedf', sky: '#eaf3fa', forest: '#e9f2e8', night: '#05091b', aurora: '#eeeaf7', graphite: '#0b0e11', revolution: '#f6ece3', plum: '#f6eee6', custom: '#e9eef3' };
 const DARK_THEMES = new Set(['night', 'graphite']);
 const valid = (id) => THEMES.some((theme) => theme.id === id);
 
@@ -27,9 +31,18 @@ export function currentTheme() {
   return valid(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'warm';
 }
 
+function applyWallpaper() {
+  let wallpaper = '';
+  try { wallpaper = localStorage.getItem(WALLPAPER_KEY) || ''; } catch { /* optional storage */ }
+  const image = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(wallpaper) ? wallpaper : '';
+  document.documentElement.style.setProperty('--custom-wallpaper', image ? 'url("' + image + '")' : 'none');
+  for (const button of document.querySelectorAll('[data-wallpaper-remove]')) button.disabled = !image;
+}
+
 function applyTheme(id) {
   const theme = valid(id) ? id : 'warm';
   document.documentElement.dataset.theme = theme;
+  applyWallpaper();
   const warm = document.getElementById('warmStyles');
   if (warm) {
     warm.disabled = DARK_THEMES.has(theme);
@@ -50,20 +63,52 @@ export function setTheme(id) {
 }
 
 export function initTheme() {
-  applyTheme(currentTheme());
+  let initial = currentTheme();
+  try { initial = localStorage.getItem(KEY) || initial; } catch { /* optional storage */ }
+  applyTheme(initial);
   try { if (localStorage.getItem(KEY) === 'mono') localStorage.setItem(KEY, 'warm'); } catch (_) { /* 本次仍使用暖米黄 */ }
   try { applyFontSize(Number(localStorage.getItem(FONT_KEY)) || 100); } catch (_) { applyFontSize(100); }
   try { applyGlassFracture(localStorage.getItem(FRACTURE_KEY)); } catch (_) { applyGlassFracture('off'); }
+  let wallpaperRequest = 0;
   document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-theme-choice]');
     if (button) setTheme(button.dataset.themeChoice);
     const fractureButton = event.target.closest('[data-fracture-choice]');
     if (fractureButton) setGlassFracture(fractureButton.dataset.fractureChoice);
+    if (event.target.closest('[data-wallpaper-remove]')) {
+      wallpaperRequest++;
+      const status = document.querySelector('[data-wallpaper-status]');
+      try {
+        localStorage.removeItem(WALLPAPER_KEY);
+        applyWallpaper();
+        if (status) status.textContent = '已恢复自定义主题的默认背景。';
+      } catch { if (status) status.textContent = '浏览器存储不可用，无法移除背景。'; }
+    }
   });
   window.addEventListener('storage', (event) => {
     if (event.key === KEY) applyTheme(event.newValue);
+    if (event.key === WALLPAPER_KEY) applyWallpaper();
     if (event.key === FONT_KEY) applyFontSize(Number(event.newValue) || 100);
     if (event.key === FRACTURE_KEY) applyGlassFracture(event.newValue);
+  });
+  document.addEventListener('change', async event => {
+    if (!event.target.matches('[data-wallpaper-input]')) return;
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    const request = ++wallpaperRequest;
+    const status = document.querySelector('[data-wallpaper-status]');
+    input.value = '';
+    if (status) status.textContent = '正在处理图片…';
+    try {
+      const photo = await normalizePhoto(file);
+      if (request !== wallpaperRequest) return;
+      localStorage.setItem(WALLPAPER_KEY, photo);
+      setTheme('custom');
+      if (status) status.textContent = '已应用，图片保存在本机。';
+    } catch {
+      if (request === wallpaperRequest && status) status.textContent = '无法保存图片，请换一张较小的 JPG、PNG 或 WebP。';
+    }
   });
   document.addEventListener('input', (event) => {
     if (event.target?.dataset?.fontSizeInput !== undefined) setFontSize(Number(event.target.value));
@@ -123,6 +168,11 @@ export function themePickerHTML() {
         <span class="theme-option-copy"><b>${theme.name}</b><small>${theme.detail}</small></span>
         <span class="theme-check" aria-hidden="true">✓</span>
       </button>`).join('')}
+    </div>
+    <div class="wallpaper-control">
+      <label class="field"><span>上传自定义背景</span><input type="file" data-wallpaper-input accept="image/jpeg,image/png,image/webp,image/heic"></label>
+      <button type="button" data-wallpaper-remove class="btn btn--soft">恢复默认背景</button>
+      <p data-wallpaper-status role="status"></p>
     </div>
   </div>`;
 }

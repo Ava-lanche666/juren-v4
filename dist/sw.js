@@ -3,11 +3,12 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v60';
+const CACHE = 'juren-shell-v61';
 const SHELL = [
   './',
   './index.html',
   './music.html',
+  './document.html',
   './assets/music/farewell.mp3',
   './assets/music/twinkle.mp3',
   './assets/music/sakura.mp3',
@@ -50,20 +51,35 @@ const SHELL = [
   './assets/people-collective.webp',
   './assets/zhixu.css',
   './js/app.js',
-  './js/app.js?v=60',
+  './js/app.js?v=61',
   './js/levels.js',
-  './js/study-tools.js?v=60',
+  './js/study-tools.js?v=61',
   './js/structured-ink.js?v=58',
-  './js/music-dock.js?v=60',
-  './js/music-player.js?v=60',
-  './js/music-custom.js?v=60',
-  './js/music-render-worker.js?v=60',
+  './js/music-dock.js?v=61',
+  './js/music-player.js?v=61',
+  './js/music-custom.js?v=61',
+  './js/music-library.js?v=61',
+  './js/music-index.js?v=61',
+  './js/day-plan.js?v=61',
+  './js/local-math.js?v=61',
+  './js/math-worker.js?v=61',
+  './js/math-engine.js?v=61',
+  './js/vendor/nerdamer.mjs',
+  './js/ink-client.js?v=61',
+  './js/ink-worker.js?v=61',
+  './js/ink-recognition.js?v=61',
+  './js/vendor/ink2latex/features.js',
+  './js/vendor/ink2latex/photo.js',
+  './js/vendor/ink2latex/vocab.json',
+  './js/vendor/ink2latex/ort.wasm.min.mjs',
+  './js/vendor/ink2latex/ort-wasm-simd-threaded.mjs',
+  './js/music-render-worker.js?v=61',
   './js/vendor/chimera-midi.js?v=60',
-  './assets/study-tools.css?v=60',
+  './assets/study-tools.css?v=61',
   './js/question-image.js',
   './js/question-image.js?v=55',
   './js/theme.js',
-  './js/theme.js?v=45',
+  './js/theme.js?v=61',
   './js/remember.js',
   './js/store.js',
   './js/store.js?v=50',
@@ -71,7 +87,7 @@ const SHELL = [
   './js/parser.js',
   './js/data.js',
   './js/data.js?v=49',
-  './js/ai.js',
+  './js/ai.js?v=61',
   './js/weather.js',
   './js/icons.js',
   './manifest.webmanifest',
@@ -93,7 +109,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('juren-shell-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -134,8 +150,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (req.mode === 'navigate') {
-    const musicPage = url.pathname === new URL('./music.html', self.registration.scope).pathname;
-    const page = musicPage ? './music.html' : './index.html';
+    const page = ['./music.html','./document.html','./index.html'].find(path =>
+      url.pathname === new URL(path,self.registration.scope).pathname)
+      || (url.pathname === new URL('./',self.registration.scope).pathname ? './index.html' : null);
+    if (!page) return;
     event.respondWith(
       fetch(req, { cache: 'no-store' })
         .then((res) => {
@@ -143,7 +161,7 @@ self.addEventListener('fetch', (event) => {
           if (res.ok) caches.open(CACHE).then((cache) => cache.put(page, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match(page).then((hit) => hit || (musicPage ? Response.error() : caches.match('./')))),
+        .catch(() => caches.match(page).then((hit) => hit || (page === './index.html' ? caches.match('./') : Response.error()))),
     );
     return;
   }

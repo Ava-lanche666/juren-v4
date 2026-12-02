@@ -1,3 +1,7 @@
+import { localMath, mathRequest } from './local-math.js?v=61';
+import { makeDayPlans, planText } from './day-plan.js?v=61';
+import { parseScheduleText } from './parser.js';
+
 /* 聚仁 · 错题教练
  * 两条引擎：
  *  - local：离线启发式推演，保证无网/无 Key 也能完整演示；
@@ -250,15 +254,16 @@ export function localChatReply(message, state) {
       due.length ? `另外，今天有 ${due.length} 道错题到了复习时间，别忘了回看。` : '如果没有具体题目，也可以先说说你当时是怎么想的。',
     ].join('\n');
   }
-  if (/计划|安排|时间|日程|冲突/.test(text)) {
-    return [
-      '时间规划可以先做三件事：',
-      '1. 把固定课程先放进时间轴，它们是"骨架"；',
-      '2. 给作业截止日单独标红，它们比上课更容易被忘；',
-      '3. 每天留一段 60 分钟的空白，专门接住突然出现的通知。',
-      '',
-      '你可以在「时间轴」右上角点「识别通知」，把群里的通知直接粘进来，我会先解析再让你确认。',
-    ].join('\n');
+  const pending = parseScheduleText(text).filter(item => item.confidence >= .68);
+  if (/计划|安排|日程|冲突/.test(text) || pending.length > 1) {
+    const days = /本周|这周|下周|一周/.test(text) ? 7 : 3;
+    const now = new Date();
+    const start = new Date(now);
+    if (/明天/.test(text) && pending.length < 2) start.setDate(start.getDate()+1);
+    if (/下周/.test(text)) start.setDate(start.getDate()+((8-start.getDay())%7||7));
+    const events = [...(state.events || []), ...pending];
+    return '按固定事项、截止时间和常用学习时段给出的建议。' + (pending.length ? '消息里的时间按识别结果预排，请核对。' : '') + '\n\n' +
+      planText(makeDayPlans(events,{start,days,now,studyWindow:state.profile?.studyWindow}));
   }
   if (/复习|考试|期末/.test(text)) {
     return [
@@ -274,7 +279,7 @@ export function localChatReply(message, state) {
     '· 问我怎么安排今天/这周的时间；',
     '· 把群通知贴到「时间轴 → 识别通知」，我会自动拆出日期、时间、地点。',
     '',
-    '当前是本地推演模式，数据不会离开这台设备。配置模型网关后，分析会更细。',
+    '也可以输入「求导 x^3」「求积分 sin(x)」「解方程 x^2=4」调用本机符号计算。',
   ].join('\n');
 }
 
@@ -512,6 +517,13 @@ export async function chatWithDirect(message, state, settings = {}) {
 }
 
 export async function chat(message, state, settings = {}) {
+  if (settings.aiMode !== 'server' && settings.aiMode !== 'direct') {
+    const request = mathRequest(message);
+    if (request) {
+      try { return {text:'算式：' + request.source + '\n\n结果：' + await localMath(request), engine:'local-math'}; }
+      catch (error) { return {text:'本机计算未完成：' + error.message, engine:'local-math'}; }
+    }
+  }
   if (settings.aiMode === 'server' || settings.aiMode === 'direct') {
     try {
       const text = settings.aiMode === 'direct'

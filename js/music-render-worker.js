@@ -80,11 +80,65 @@ function wave(samples) {
   return buffer;
 }
 
-function render(bytes, progress) {
-  const { melody, duration, hasLyrics } = melodyFrom(bytes);
-  // Preserve the engine's 96 kHz simulation rate while exporting compact 24 kHz audio.
+function createVoice(midi) {
   const voice = new HumanVoice({ fsOut:rate, body:BODY_FEMALE, oversample:4 });
-  voice.setSource({ f0:midiToHz(melody[0].midi), voiced:true, pressure:9, tension:.55 });
+  voice.setSource({ f0:midiToHz(midi), voiced:true, pressure:8, tension:.42, roughness:.035, drift:1.5 });
+  return voice;
+}
+
+function resonance(gestures, nasal) {
+  if (!nasal) return gestures;
+  // A small velum opening adds a real nasal tract resonance to sung vowels.
+  return gestures.concat(gestures.filter(gesture => gesture.label === 'pitch').map(gesture => ({
+    ...gesture, strength:2.4, targets:{velum:.13}, label:'nasal color',
+  })));
+}
+
+function sampledVowel(midi, nasal) {
+  const voice = createVoice(midi);
+  const note = { midi, beats:.35, syl:{ text:'呜', onset:[], nucleus:{ipa:'u'}, coda:[], wordEnd:true, phraseEnd:true } };
+  const gestures = planSong([note], {body:'female', bpm:60, t0:.09, vibrato:0}).gestures;
+  voice.schedule(resonance(gestures,nasal));
+  const recording = new Float32Array(Math.ceil(rate * .28));
+  voice.render(recording,0,recording.length);
+  const period = rate / midiToHz(midi);
+  const start = Math.round(rate * .19);
+  const length = Math.round(period * Math.max(1, Math.round(920 / period)));
+  return recording.slice(start,start+length+18);
+}
+
+function renderQuick(melody,duration,nasal,progress) {
+  const output = new Float32Array(Math.ceil(rate * (duration + .32)));
+  const vowels = new Map();
+  let smooth = 0;
+  for (let j = 0; j < melody.length; j++) {
+    const note = melody[j];
+    if (!vowels.has(note.midi)) vowels.set(note.midi,sampledVowel(note.midi,nasal));
+    const wave = vowels.get(note.midi);
+    const start = Math.round((note.time + .12) * rate);
+    const samples = Math.min(output.length-start, Math.max(1,Math.round(note.beats * rate)));
+    const fadeIn = Math.min(Math.round(rate * .024),samples*.30);
+    const fadeOut = Math.min(Math.round(rate * .047),samples*.42);
+    const blend = Math.min(18,Math.floor(wave.length/8));
+    const loop = wave.length-blend;
+    for (let i = 0; i < samples; i++) {
+      const position = i % loop;
+      const vocal = i >= loop && position < blend ?
+        (wave[position] * position + wave[loop+position]*(blend-position))/blend : wave[position];
+      smooth += (vocal-smooth)*.39;
+      const envelope = Math.min(1, i/fadeIn, (samples-1-i)/fadeOut);
+      output[start+i] += smooth*envelope;
+    }
+    if (j % 12 === 0) progress(j/melody.length);
+  }
+  return output;
+}
+
+function render(bytes, {nasal = false, quick = false} = {}, progress) {
+  const { melody, duration, hasLyrics } = melodyFrom(bytes);
+  if (!hasLyrics || quick) return { buffer:wave(renderQuick(melody,duration,nasal,progress)), hasLyrics:false };
+  // Preserve the engine's 96 kHz simulation rate while exporting compact 24 kHz audio.
+  const voice = createVoice(melody[0].midi);
   let phrase = [];
   const gestures = [];
   for (const note of melody) {
@@ -94,7 +148,7 @@ function render(bytes, progress) {
       continue;
     }
     note.syl.phraseEnd = true;
-    gestures.push(...planSong(phrase, { body:'female', bpm:60, t0:.3 + phrase[0].time, vibrato:22 }).gestures);
+    gestures.push(...resonance(planSong(phrase, {body:'female', bpm:60, t0:.3 + phrase[0].time, vibrato:12}).gestures,nasal));
     phrase = [];
   }
   gestures.sort((a, b) => a.t0 - a.rampIn - (b.t0 - b.rampIn));
@@ -114,7 +168,7 @@ function render(bytes, progress) {
 
 self.onmessage = ({data}) => {
   try {
-    const result = render(data, progress => self.postMessage({ progress }));
+    const result = render(data.bytes, data, progress => self.postMessage({ progress }));
     self.postMessage(result, [result.buffer]);
   } catch (error) {
     self.postMessage({ error:error.message || '这份曲谱无法合成。' });

@@ -12,7 +12,7 @@
   <script>
     try {
       const savedTheme = localStorage.getItem('juren.ui.theme');
-      document.documentElement.dataset.theme = ['warm', 'sky', 'forest', 'night', 'aurora', 'graphite', 'revolution', 'plum'].includes(savedTheme) ? savedTheme : 'warm';
+      document.documentElement.dataset.theme = ['warm', 'sky', 'forest', 'night', 'aurora', 'graphite', 'revolution', 'plum', 'custom'].includes(savedTheme) ? savedTheme : 'warm';
       const savedFracture = localStorage.getItem('juren.ui.glassFracture');
       document.documentElement.dataset.glassFracture = ['hairline', 'ice', 'crystal'].includes(savedFracture) ? savedFracture : 'off';
     } catch (_) { document.documentElement.dataset.theme = 'warm'; document.documentElement.dataset.glassFracture = 'off'; }
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="./assets/plum.css?v=34">
   <link rel="stylesheet" href="./assets/fracture.css?v=46">
   <link rel="stylesheet" href="./assets/levels.css?v=48">
-  <link rel="stylesheet" href="./assets/study-tools.css?v=60">
+  <link rel="stylesheet" href="./assets/study-tools.css?v=61">
 </head>
 <body>
   <div class="plum-snow" aria-hidden="true"></div>
@@ -334,6 +334,6 @@
     <div class="noscript">聚仁需要启用 JavaScript 才能运行。你的数据不会被上传。</div>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=60"></script>
+  <script type="module" src="./js/app.js?v=61"></script>
 </body>
 </html>

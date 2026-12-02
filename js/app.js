@@ -1,20 +1,21 @@
+import { makeDayPlans } from './day-plan.js?v=61';
 /* 聚仁 · 应用主逻辑
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { bindMusicDock } from './music-dock.js?v=60';
-import { openStudyTool } from './study-tools.js?v=60';
+import { bindMusicDock } from './music-dock.js?v=61';
+import { openStudyTool } from './study-tools.js?v=61';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
-import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=45';
+import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=61';
 import * as remember from './remember.js';
 import { icon, weatherMeta, weatherIcon, weatherTip } from './icons.js';
 import {
   addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
-import * as ai from './ai.js';
-import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath, recognizeHandwriting, warmHandwritingOCR } from './question-image.js?v=55';
+import * as ai from './ai.js?v=61';
+import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath } from './question-image.js?v=55';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 
 /* ---------------- 基础工具 ---------------- */
@@ -1086,6 +1087,7 @@ function timelineHTML() {
   const startISO = toISODate(days[0]);
   const endISO = toISODate(days[6]);
   const weekEvents = state.events.filter((e) => e.date >= startISO && e.date <= endISO);
+  const plans = weekEvents.length > 1 ? makeDayPlans(state.events, { start, studyWindow:state.profile.studyWindow }) : [];
   const deadlines = weekEvents.filter((e) => e.category === 'deadline').length;
   const conflicts = findConflicts(weekEvents);
   const isCurrentWeek = toISODate(startOfWeek(new Date())) === startISO;
@@ -1143,7 +1145,7 @@ function timelineHTML() {
         <h3 id="studyLauncherTitle">学习工具</h3>
         <div class="study-launcher-buttons">
           <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
-          <button class="btn btn--soft" type="button" data-action="study-converter">${icon('upload', 16)} 文档转换</button>
+          <a class="btn btn--soft" href="./document.html">${icon('upload', 16)} 文档转换</a>
         </div>
       </section>
 
@@ -1176,6 +1178,15 @@ function timelineHTML() {
         </article>
       </div>
 
+      ${plans.length ? `<details class="day-plan-card">
+        <summary>每日时间安排建议</summary>
+        <p>根据本周固定日程、近期截止和常用学习时段自动更新。</p>
+        <div class="day-plan-list">${plans.map(day => `<article>
+          <h4>${day.weekday} ${day.date.slice(5).replace('-','/')}</h4>
+          <p>${day.fixed.length} 个固定日程 · ${day.deadlines.length} 个截止${day.conflicts.length ? ` · ${day.conflicts.length} 处冲突` : ''}</p>
+          ${day.focus ? `<p><b>${day.focus.start}–${day.focus.end}</b> ${esc(day.focus.label)}</p>` : `<p>${day.past ? '当天已过' : '学习时段内无合适空档'}</p>`}
+        </article>`).join('')}</div>
+      </details>` : ''}
       ${motivationQuoteHTML()}
       <div class="mobile-glance" aria-label="今日概览">
         <div class="glance-item">
@@ -3078,8 +3089,7 @@ async function handleAction(action, ds = {}, el = null) {
       navigate('coach');
       break;
     case 'study-calculator':
-    case 'study-converter':
-      openStudyTool(openSheet, action === 'study-calculator' ? 'calculator' : 'converter', recognizeHandwriting, warmHandwritingOCR);
+      openStudyTool(openSheet, 'calculator');
       break;
     case 'go-coach-photo':
       ui.wrongMode = true;

@@ -1,4 +1,5 @@
-import { bindCustomMusic } from './music-custom.js?v=60';
+import { bindCustomMusic } from './music-custom.js?v=61';
+import { pinTrack, readPinnedTracks, unpinTrack } from './music-library.js?v=61';
 
 const builtInTracks = [
   { file: 'farewell-complete', title: '送别', origin: '中文演唱 · 全段', vocal: true },
@@ -52,12 +53,20 @@ export function bindMusicPlayer(root) {
       <div class="music-custom-actions">
         <button class="btn btn--soft" type="button" data-score-pick>导入 MIDI</button>
         <button class="btn btn--ghost" type="button" data-score-cancel hidden>取消</button>
-        <input type="file" data-score-file accept=".mid,.midi,audio/midi" hidden>
+        <input type="file" data-score-file accept=".mid,.midi,.kar,audio/midi" hidden>
       </div>
-      <p class="music-source">搜索维基共享资源。曲谱有可用英文歌词时尝试演唱，其余音符按旋律哼唱。</p>
+      <div class="music-options">
+        <label><input type="checkbox" data-nasal> 轻鼻音</label>
+        <label><input type="checkbox" data-fast> 总是快速哼唱</label>
+      </div>
+      <p class="music-source">搜索维基共享资源、互联网档案馆及公告牌曲谱库。有可用英文歌词的 MIDI 可尝试演唱，需要更长合成时间。</p>
       <p class="music-status" role="status" data-score-status></p>
       <ul class="music-list music-score-results" data-score-results aria-label="曲谱搜索结果"></ul>
     </details>
+    <div data-pinned-library hidden>
+      <h3 class="music-list-title">固定歌单</h3>
+      <ul class="music-list" data-pinned-tracks aria-label="固定歌单"></ul>
+    </div>
     <div data-custom-library hidden>
       <h3 class="music-list-title">本次自定义曲目</h3>
       <ul class="music-list" data-custom-tracks aria-label="自定义曲目"></ul>
@@ -136,7 +145,8 @@ export function bindMusicPlayer(root) {
     });
   }
   choices.forEach(bindChoice);
-  bindCustomMusic(root, track => {
+  function addCustomTrack(track, pinned = false, autoplay = false) {
+    track.url = URL.createObjectURL(track.blob);
     const li = document.createElement('li');
     const button = document.createElement('button');
     const label = document.createElement('span');
@@ -156,14 +166,44 @@ export function bindMusicPlayer(root) {
       link.textContent = '曲谱来源';
       li.append(link);
     }
-    get('[data-custom-tracks]').prepend(li);
-    get('[data-custom-library]').hidden = false;
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.className = 'music-pin';
+    li.append(pin);
+    const pinnedList = get('[data-pinned-tracks]');
+    const customList = get('[data-custom-tracks]');
+    function place() {
+      pin.textContent = pinned ? '取消固定' : '固定到默认歌单';
+      (pinned ? pinnedList : customList).prepend(li);
+      get('[data-pinned-library]').hidden = !pinnedList.children.length;
+      get('[data-custom-library]').hidden = !customList.children.length;
+    }
+    pin.addEventListener('click', async () => {
+      pin.disabled = true;
+      try {
+        if (pinned) await unpinTrack(track.id);
+        else {
+          const {url,...entry} = track;
+          await pinTrack(entry);
+        }
+        pinned = !pinned;
+        place();
+        status.textContent = pinned ? '已固定，之后打开音乐室可直接播放。' : '已取消固定。';
+      } catch {
+        status.textContent = '歌单无法保存，请检查浏览器存储空间。';
+      } finally { pin.disabled = false; }
+    });
+    place();
     const next = tracks.length;
     tracks.push(track);
     choices.push(button);
     bindChoice(button, next);
-    change(next, true);
-  });
+    if (autoplay) change(next, true);
+  }
+  bindCustomMusic(root, track => addCustomTrack(track, false, true));
+  readPinnedTracks().then(saved => {
+    saved.forEach(track => addCustomTrack(track, true));
+  }).catch(() => {});
   seek.addEventListener('input', () => { if (!seek.disabled) audio.currentTime = Number(seek.value); });
   get('[data-loop]').addEventListener('change', event => { audio.loop = event.target.checked; });
   for (const event of ['timeupdate','durationchange','loadedmetadata','emptied']) audio.addEventListener(event, updateTime);

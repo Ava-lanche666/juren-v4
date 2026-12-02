@@ -1,3 +1,5 @@
+import { localMath } from './local-math.js?v=61';
+import { useInkModel } from './ink-client.js?v=61';
 import { recognizeStructuredInk } from './structured-ink.js?v=58';
 
 const functions = {sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,ln:Math.log,log:Math.log10,exp:Math.exp,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};
@@ -277,7 +279,8 @@ const calculatorHTML = `
       <label class="field"><span>角度单位</span><select name="angle"><option value="rad">弧度 RAD</option><option value="deg">角度 DEG</option></select></label>
     </div>
     <section id="calcInk" class="calc-ink" hidden>
-      <p class="study-help">用手指、笔或鼠标书写。复杂公式建议分段写，再核对识别结果。</p>
+      <p class="study-help">支持分数、上标、根式和多行。首次使用需下载约 50 MB 的模型与运行组件，笔迹在本机识别。请核对识别稿再计算。</p>
+      <small class="study-help">识别模型 <a href="https://github.com/aburousan/ink2latex" target="_blank" rel="noopener">ink2latex</a>（Kazi Abu Rousan，基于 Google MathWriting，权重 <a href="./js/vendor/ink2latex/WEIGHTS_LICENSE.md" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>）</small>
       <canvas width="960" height="640" aria-label="手写算式画板"></canvas>
       <p class="study-status calc-ink-status" role="status">写完后点「识别手写」。</p>
       <div class="calc-toolbar">
@@ -285,6 +288,8 @@ const calculatorHTML = `
         <button class="btn btn--ghost" type="button" data-ink-clear>清空</button>
         <button class="btn btn--primary" type="button" data-ink-read>识别手写</button>
       </div>
+      <div class="ink-preview math-preview" data-ink-preview hidden></div>
+      <div class="ink-candidates" data-ink-candidates></div>
       <button class="btn btn--soft" type="button" data-ink-calculate hidden>计算当前算式</button>
     </section>
     <div class="study-keys calc-functions">${['sin(','cos(','tan(','ln(','log(','√(','^','!'].map(key =>
@@ -297,19 +302,17 @@ const calculatorHTML = `
     </details>
   </form>`;
 
-function enableHandwriting(form, recognize, warmOCR) {
+function enableHandwriting(form) {
   const panel = form.querySelector('#calcInk');
   const canvas = panel.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const status = panel.querySelector('[role=status]');
   const read = panel.querySelector('[data-ink-read]');
   const solve = panel.querySelector('[data-ink-calculate]');
-  solve.addEventListener('click', () => {
-    form.requestSubmit();
-    status.textContent = '计算结果：' + form.querySelector('output').textContent;
-  });
+  solve.addEventListener('click', () => form.requestSubmit());
   const strokes = [];
-  let active = null;
+  let active = null, revision = 0, draftRevision = 0, warming = false;
+  let busy = false;
   function paint() {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -323,7 +326,7 @@ function enableHandwriting(form, recognize, warmOCR) {
       if (stroke.length > 1) ctx.stroke();
       else { ctx.arc(...stroke[0], 3, 0, 2 * Math.PI); ctx.fill(); }
     }
-    read.disabled = !strokes.length || Boolean(active);
+    read.disabled = busy || !strokes.length || Boolean(active);
   }
   function point(event) {
     const bounds = canvas.getBoundingClientRect();
@@ -331,7 +334,10 @@ function enableHandwriting(form, recognize, warmOCR) {
   }
   form.querySelector('[data-ink-toggle]').addEventListener('click', event => {
     panel.hidden = !panel.hidden;
-    if (!panel.hidden) warmOCR();
+    if (!panel.hidden && !warming) {
+      warming = true;
+      useInkModel().catch(() => { warming = false; });
+    }
     event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
   });
   // Safari also needs non-passive touch handling to block page drag in the pad.
@@ -340,6 +346,7 @@ function enableHandwriting(form, recognize, warmOCR) {
   }
   canvas.addEventListener('pointerdown', event => {
     if (active || event.button !== 0) return;
+    revision++;
     canvas.setPointerCapture(event.pointerId);
     active = { id: event.pointerId, points: [point(event)] };
     strokes.push(active.points);
@@ -347,7 +354,8 @@ function enableHandwriting(form, recognize, warmOCR) {
   });
   canvas.addEventListener('pointermove', event => {
     if (active?.id !== event.pointerId) return;
-    active.points.push(point(event));
+    const samples = event.getCoalescedEvents?.();
+    for (const sample of samples?.length ? samples : [event]) active.points.push(point(sample));
     paint();
   });
   for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type, event => {
@@ -355,68 +363,78 @@ function enableHandwriting(form, recognize, warmOCR) {
     active = null;
     paint();
   });
-  panel.querySelector('[data-ink-undo]').addEventListener('click', () => { if (!active) { strokes.pop(); paint(); } });
-  panel.querySelector('[data-ink-clear]').addEventListener('click', () => { if (!active) { strokes.length = 0; paint(); } });
-  let busy = false;
+  panel.querySelector('[data-ink-undo]').addEventListener('click', () => { if (!active) { strokes.pop(); revision++; paint(); } });
+  panel.querySelector('[data-ink-clear]').addEventListener('click', () => { if (!active) { strokes.length = 0; revision++; paint(); } });
+  const candidates = panel.querySelector('[data-ink-candidates]');
+  const preview = panel.querySelector('[data-ink-preview]');
+  form.elements.expression.addEventListener('input', () => { preview.hidden = true; draftRevision++; });
   read.addEventListener('click', async () => {
     if (busy || !strokes.length || active) return;
     const input = form.elements.expression;
-    function insertDraft(draft) {
-      const start = input.selectionStart, end = input.selectionEnd;
-      if (input.value.length - (end - start) + draft.length > input.maxLength) {
-        status.textContent = '插入后超过 600 字符，请先删减算式。';
+    const submitted = revision;
+    const bounds = canvas.getBoundingClientRect();
+    const snapshot = strokes.map(stroke => stroke.map(([x,y]) => [x*bounds.width/canvas.width, y*bounds.height/canvas.height]));
+    const quick = recognizeStructuredInk(strokes);
+    function applyDraft(draft) {
+      if (draft.length > input.maxLength) {
+        status.textContent = '识别稿超过 600 字符，请分段识别。';
         return;
       }
-      input.setRangeText(draft, start, end, 'end');
-      status.textContent = '识别稿：' + draft + '。核对后可计算。';
+      input.value = draft;
       solve.hidden = false;
+      const previewRequest = ++draftRevision;
+      import('./question-image.js?v=55').then(module => module.loadMathRenderer()).then(katex => {
+        if (draftRevision !== previewRequest || !form.isConnected) return;
+        const lines = draft.split('\n').map(line => katex.renderToString(line,{trust:false,throwOnError:true,displayMode:true}));
+        preview.innerHTML = lines.join('');
+        preview.hidden = false;
+      }).catch(() => {});
+
     }
+    candidates.replaceChildren();
+    preview.hidden = true;
     solve.hidden = true;
-    const structured = recognizeStructuredInk(strokes);
-    if (structured) { insertDraft(structured); return; }
     busy = true;
+    paint();
     read.textContent = '识别中…';
-    status.textContent = '正在准备本机识别模型…';
+    status.textContent = '正在用本机公式模型识别，初次使用需联网下载模型…';
     try {
-      let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
-      for (const stroke of strokes) for (const [x, y] of stroke) {
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-        top = Math.min(top, y);
-        bottom = Math.max(bottom, y);
+      const [latex,...alternatives] = await useInkModel(snapshot);
+      if (!form.isConnected || submitted !== revision) return;
+      applyDraft(latex);
+      status.textContent = '已填入公式识别稿。请核对分数线、括号和指数。';
+      const comparable = value => normalizeMath(value).replace(/\s+/g,'');
+      const used = new Set([comparable(latex)]);
+      for (const option of [...alternatives,quick].filter(Boolean)) {
+        const normalized = comparable(option);
+        if (used.has(normalized)) continue;
+        used.add(normalized);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn--soft';
+        button.textContent = '备选 · ' + option;
+        button.addEventListener('click', () => applyDraft(option));
+        candidates.append(button);
       }
-      left = Math.max(0, Math.floor(left) - 18);
-      top = Math.max(0, Math.floor(top) - 18);
-      const crop = document.createElement('canvas');
-      crop.width = Math.max(1, Math.min(canvas.width, Math.ceil(right) + 18) - left);
-      crop.height = Math.max(1, Math.min(canvas.height, Math.ceil(bottom) + 18) - top);
-      crop.getContext('2d').drawImage(canvas, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
-      const { text, confidence } = await recognize(crop.toDataURL('image/png'), progress => {
-        if (progress.status === 'recognizing text') status.textContent = '正在识别手写算式…';
-      });
-      const draft = normalizeHandwritingDraft(text, confidence);
-      if (!draft) {
-        status.textContent = '没有识别到可靠的算式。请横向分段写，根式和上标也可用 √ 和 ^ 键补齐。';
-        return;
-      }
-      insertDraft(draft);
     } catch (error) {
-      status.textContent = error.message?.startsWith('识别超时') ? error.message : '手写识别暂不可用。请联网重试，也可以键入算式。';
+      if (submitted !== revision) return;
+      if (quick) applyDraft(quick);
+      status.textContent = (quick ? '已填入笔画备选，请核对。' : '') + (error.message || '本机公式识别失败。');
     } finally {
       busy = false;
+      if (submitted !== revision && form.isConnected) status.textContent = '笔画已改变，点击「识别手写」读取当前算式。';
       read.textContent = '识别手写';
+      paint();
     }
   });
   paint();
 }
 
-const converterHTML = `
+export const converterHTML = `
   <form class="study-form" id="studyConvert">
-    <div class="study-file">
-      <button class="btn btn--soft" data-pick-document type="button">添加文件</button>
-      <span data-document-file>TXT、MD、HTML、DOCX · 最大 10 MB</span>
-      <input name="source" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx" hidden>
-    </div>
+    <label class="field study-file"><span>添加文件 · TXT、MD、HTML、DOCX · 最大 10 MB</span>
+      <input name="source" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx,text/plain,text/markdown,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    </label>
     <label class="field"><span>正文预览（可编辑或直接粘贴）</span><textarea name="text" rows="7" placeholder="选择文件后在这里检查正文"></textarea></label>
     <label class="field"><span>输出格式</span><select name="format"><option value="docx">Word 文档（DOCX）</option><option value="pdf">PDF（通过系统打印保存）</option><option value="txt">纯文本（TXT）</option><option value="md">Markdown（MD）</option><option value="html">网页（HTML）</option></select></label>
     <p class="study-help">文件在本机处理。转换保留正文与换行，图片、表格布局及 Word 样式不保留。Markdown 源码按原文导出。</p>
@@ -424,7 +442,7 @@ const converterHTML = `
     <button class="btn btn--primary" type="submit">转换并保存</button>
   </form>`;
 
-export function openStudyTool(openSheet, kind, recognize, warmOCR) {
+export function openStudyTool(openSheet, kind) {
   const isCalc = kind === 'calculator';
   openSheet({
     title: isCalc ? '计算器' : '文档转换',
@@ -441,37 +459,50 @@ export function openStudyTool(openSheet, kind, recognize, warmOCR) {
       else if (key === '⌫') input.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
       else if (input.value.length - (end - start) + key.length <= input.maxLength) input.setRangeText(key, start, end, 'end');
     });
-    enableHandwriting(form, recognize, warmOCR);
+    enableHandwriting(form);
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
     });
-    form.addEventListener('submit', event => {
+    let calculation = 0;
+    form.addEventListener('submit', async event => {
       event.preventDefault();
-      try { output.textContent = String(calculate(input.value, form.elements.angle.value === 'deg')); }
-      catch (error) { output.textContent = error.message; }
+      const job = ++calculation;
+      const source = input.value;
+      const degrees = form.elements.angle.value === 'deg';
+      const previous = source;
+      try { output.textContent = String(calculate(source, degrees)); }
+      catch {
+        output.textContent = '正在计算…';
+        try {
+          const result = await localMath({operation:'numeric',source,degrees});
+          if (job === calculation && input.value === previous && form.isConnected) output.textContent = result;
+        } catch (error) {
+          if (job === calculation && input.value === previous && form.isConnected) output.textContent = error.message;
+        }
+      }
     });
     return;
   }
-  const form = document.querySelector('#studyConvert'), { source, text, format } = form.elements;
+  bindDocumentConverter(document.querySelector('#studyConvert'));
+}
+
+export function bindDocumentConverter(form) {
+  const { source, text, format } = form.elements;
   const status = form.querySelector('[role=status]'), button = form.querySelector('button[type=submit]');
-  const fileLabel = form.querySelector('[data-document-file]');
-  form.querySelector('[data-pick-document]').addEventListener('click', () => source.click());
   let filename = '聚仁文档', selection = 0;
   source.addEventListener('change', async () => {
     const job = ++selection;
     const file = source.files[0];
     if (!file) { button.disabled = false; text.readOnly = false; status.textContent = ''; return; }
-    fileLabel.textContent = file.name;
-    source.value = '';
     button.disabled = true;
     text.readOnly = true;
-    status.textContent = '正在读取文件…';
+    status.textContent = '正在读取「' + file.name + '」…';
     try {
       const content = await readDocument(file);
       if (job !== selection) return;
       filename = file.name.replace(/\.[^.]+$/, '');
       text.value = content;
-      status.textContent = content.trim() ? '已提取正文，可以检查或修改。' : '文件没有可提取的正文，可以手动粘贴内容。';
+      status.textContent = content.trim() ? '已读取「' + file.name + '」，可以检查或修改正文。' : '文件没有可提取的正文，可以手动粘贴内容。';
     } catch (error) {
       if (job === selection) status.textContent = error.message;
     } finally {
