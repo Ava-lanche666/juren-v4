@@ -193,7 +193,10 @@ function getHandwritingWorker() {
         langPath: `${root}ocr/lang/`,
       });
       try {
-        await worker.setParameters({ tessedit_pageseg_mode: '7' });
+        await worker.setParameters({
+          tessedit_pageseg_mode: '7',
+          tessedit_char_whitelist: '0123456789.+-−*/×÷·^!%(),=√π⁰¹²³⁴⁵⁶⁷⁸⁹⁻abcdefghijklmnopqrstuvwxyz',
+        });
         return worker;
       } catch (error) {
         await worker.terminate();
@@ -222,7 +225,7 @@ export async function recognizeHandwriting(dataUrl, onProgress = () => {}) {
         if (expired) return;
         onProgress({ status: 'recognizing text' });
         const { data } = await worker.recognize(dataUrl);
-        return { text: data.text.trim() };
+        return { text: data.text.trim(), confidence: data.confidence };
       })(),
       new Promise((_, reject) => {
         timer = setTimeout(() => {

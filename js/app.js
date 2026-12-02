@@ -3,7 +3,7 @@
  */
 
 import { bindMusicDock } from './music-dock.js?v=54';
-import { openStudyTool } from './study-tools.js?v=54';
+import { openStudyTool } from './study-tools.js?v=55';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=45';
@@ -14,7 +14,7 @@ import {
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
 import * as ai from './ai.js';
-import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath, recognizeHandwriting, warmHandwritingOCR } from './question-image.js?v=54';
+import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath, recognizeHandwriting, warmHandwritingOCR } from './question-image.js?v=55';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 
 /* ---------------- 基础工具 ---------------- */

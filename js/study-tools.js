@@ -14,6 +14,16 @@ export function normalizeMath(expression) {
     .replace(/\\(sin|cos|tan|ln|log|exp)\b/g,'$1')
     .replace(/√\s*(\d+(?:\.\d+)?)/g,'sqrt($1)').replaceAll('√','sqrt');
 }
+export function normalizeHandwritingDraft(text, confidence) {
+  const normalized = text.replace(/[！-～]/g, char => String.fromCharCode(char.charCodeAt(0) - 0xfee0));
+  if (!normalized.trim() || (Number.isFinite(confidence) && confidence < 40)) return null;
+  const draft = normalizeMath(normalized.toLowerCase().replace(/[\r\n]+/g, ' '));
+  if (!draft || /[^0-9a-z.()+*,/^!%\s-]/.test(draft)) return null;
+  const names = draft.match(/[a-z]+/g) || [];
+  if (names.some(name => !Object.hasOwn(functions, name) && !['e','pi','x','pow','min','max','integral','diff','sum'].includes(name))) return null;
+  return draft;
+}
+
 export function calculate(expression, degrees = false) {
   if (expression.length > 600) throw Error('算式最多 600 个字符。');
   const tokens = normalizeMath(expression).match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[a-z]+|[^\s]/gi) || [];
@@ -359,11 +369,14 @@ function enableHandwriting(form, recognize, warmOCR) {
       crop.width = Math.max(1, Math.min(canvas.width, Math.ceil(right) + 18) - left);
       crop.height = Math.max(1, Math.min(canvas.height, Math.ceil(bottom) + 18) - top);
       crop.getContext('2d').drawImage(canvas, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
-      const { text } = await recognize(crop.toDataURL('image/png'), progress => {
+      const { text, confidence } = await recognize(crop.toDataURL('image/png'), progress => {
         if (progress.status === 'recognizing text') status.textContent = '正在识别手写算式…';
       });
-      const draft = normalizeMath(text.replace(/[０-９．＋－＝]/g, c => c.normalize('NFKC')).replace(/[\r\n]+/g, ' '));
-      if (!draft) { status.textContent = '没有识别到算式，可以写大一些再试。'; return; }
+      const draft = normalizeHandwritingDraft(text, confidence);
+      if (!draft) {
+        status.textContent = '没有识别到可靠的算式。请横向分段写，根式和上标也可用 √ 和 ^ 键补齐。';
+        return;
+      }
       const input = form.elements.expression;
       const start = input.selectionStart, end = input.selectionEnd;
       if (input.value.length - (end - start) + draft.length > input.maxLength) {
