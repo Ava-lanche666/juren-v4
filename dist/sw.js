@@ -3,11 +3,15 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v56';
+const CACHE = 'juren-shell-v57';
 const SHELL = [
   './',
   './index.html',
   './music.html',
+  './assets/music/farewell.mp3',
+  './assets/music/twinkle.mp3',
+  './assets/music/sakura.mp3',
+  './assets/music/daisy.mp3',
   './assets/juren.css',
   './assets/juren.css?v=47',
   './assets/warm.css',
@@ -42,12 +46,13 @@ const SHELL = [
   './assets/people-collective.webp',
   './assets/zhixu.css',
   './js/app.js',
-  './js/app.js?v=56',
+  './js/app.js?v=57',
   './js/levels.js',
   './js/study-tools.js?v=56',
   './js/structured-ink.js?v=56',
-  './js/music-dock.js?v=56',
-  './assets/study-tools.css?v=56',
+  './js/music-dock.js?v=57',
+  './js/music-player.js?v=57',
+  './assets/study-tools.css?v=57',
   './js/question-image.js',
   './js/question-image.js?v=55',
   './js/theme.js',
@@ -86,6 +91,28 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+async function respondToMusic(request) {
+  const cache = await caches.open(CACHE);
+  const response = await cache.match(request.url);
+  if (!response) return fetch(request);
+  const range = request.headers.get('range');
+  if (!range) return response;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!match || (!match[1] && !match[2])) return fetch(request);
+  const blob = await response.blob();
+  const start = match[1] ? Number(match[1]) : Math.max(0, blob.size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]),blob.size-1) : blob.size-1;
+  if (start > end || start >= blob.size) return new Response(null, {
+    status:416, headers:{'Content-Range':'bytes */' + blob.size},
+  });
+  return new Response(blob.slice(start,end+1), {
+    status:206, headers:{
+      'Content-Type':'audio/mpeg', 'Accept-Ranges':'bytes',
+      'Content-Range':`bytes ${start}-${end}/${blob.size}`, 'Content-Length':String(end-start+1),
+    },
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -93,6 +120,11 @@ self.addEventListener('fetch', (event) => {
 
   // 模型网关、天气、任何第三方请求都不经过缓存
   if (url.pathname.startsWith('/api/') || url.origin !== self.location.origin) return;
+
+  if (url.pathname.startsWith(new URL('./assets/music/', self.registration.scope).pathname)) {
+    event.respondWith(respondToMusic(req));
+    return;
+  }
 
   if (req.mode === 'navigate') {
     const musicPage = url.pathname === new URL('./music.html', self.registration.scope).pathname;

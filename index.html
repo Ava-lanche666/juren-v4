@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="./assets/plum.css?v=34">
   <link rel="stylesheet" href="./assets/fracture.css?v=46">
   <link rel="stylesheet" href="./assets/levels.css?v=48">
-  <link rel="stylesheet" href="./assets/study-tools.css?v=56">
+  <link rel="stylesheet" href="./assets/study-tools.css?v=57">
 </head>
 <body>
   <div class="plum-snow" aria-hidden="true"></div>
@@ -292,37 +292,15 @@
         <span>设置</span>
       </button>
     </nav>
-    <button id="musicDisc" class="music-disc" type="button" aria-label="CHIMERA 音乐" aria-controls="musicPanel" aria-expanded="false" title="点击打开 CHIMERA，拖动唱片可移动">
+    <button id="musicDisc" class="music-disc" type="button" aria-label="打开音乐室" aria-controls="musicPanel" aria-expanded="false" title="点击打开音乐室，拖动唱片可移动">
       <span aria-hidden="true">♪</span>
     </button>
     <section id="musicPanel" class="music-panel is-minimized" aria-labelledby="musicTitle" aria-hidden="true" inert>
       <header class="music-panel-head">
-        <h2 id="musicTitle">CHIMERA 音乐</h2>
-        <button id="musicMinimize" class="btn btn--soft" type="button">收起 · 继续播放</button>
+        <h2 id="musicTitle">音乐室</h2>
+        <button id="musicMinimize" class="btn btn--soft" type="button">收起播放器</button>
       </header>
-      <div class="music-guide">
-        <p>选歌（Tune）<span aria-hidden="true"> → </span>播放（Sing）</p>
-        <details class="music-help">
-          <summary>按钮说明</summary>
-          <dl>
-            <dt>Tune · 选歌</dt><dd>从内置曲库选择《送别》《小星星》《樱花》等。</dd>
-            <dt>Sing / Stop · 播放 / 停止</dt><dd>用合成歌声演唱当前曲目，播放时同一个按钮会变成停止。</dd>
-            <dt>Volume · 音量</dt><dd>调节播放音量。Lyrics 可修改演唱文字。</dd>
-            <dt>Play / Speak · 键盘 / 朗读</dt><dd>Play 用键盘发声，Speak 朗读文字。听歌请留在 Sing 模式。</dd>
-            <dt>Bestiary / Beatbox · 动物声 / 口技</dt><dd>分别用来试听动物声和制作节拍。</dd>
-            <dt>声道图与音色</dt><dd>拖动图中的点可改变发音形状，Male / Female / Child 切换音色。听预设曲目时可以跳过这些设置。</dd>
-          </dl>
-        </details>
-      </div>
-      <div class="music-scroll-tools" role="group" aria-label="播放器滚动">
-        <button class="btn btn--primary" type="button" data-music-scroll="song">选歌与播放</button>
-        <button class="btn btn--soft" type="button" data-music-scroll="up" aria-label="播放器向上滚动">查看上方</button>
-        <button class="btn btn--soft" type="button" data-music-scroll="down" aria-label="播放器向下滚动">查看下方</button>
-      </div>
-      <div id="musicScroll" class="music-scroll" tabindex="0" aria-label="CHIMERA 内容">
-        <iframe id="musicFrame" title="CHIMERA 人声合成器" allow="autoplay" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-downloads"></iframe>
-        <div class="music-scroll-gutter" aria-hidden="true"></div>
-      </div>
+      <div id="musicPlayer" class="music-player"></div>
     </section>
   </div>
 
@@ -356,6 +334,6 @@
     <div class="noscript">聚仁需要启用 JavaScript 才能运行。你的数据不会被上传。</div>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=56"></script>
+  <script type="module" src="./js/app.js?v=57"></script>
 </body>
 </html>

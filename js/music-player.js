@@ -1,0 +1,130 @@
+const tracks = [
+  { file: 'farewell', title: '送别', origin: '经典学堂乐歌' },
+  { file: 'twinkle', title: '小星星', origin: '经典童谣' },
+  { file: 'sakura', title: '樱花', origin: '日本传统民谣' },
+  { file: 'daisy', title: '雏菊铃', origin: '经典英国歌曲' },
+];
+const trackURL = track => new URL('../assets/music/' + track.file + '.mp3', import.meta.url).href;
+const timeLabel = seconds => {
+  const n = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
+  return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+};
+
+export function bindMusicPlayer(root) {
+  root.innerHTML = `
+    <div class="music-now">
+      <div class="music-cover" aria-hidden="true"><span>♪</span></div>
+      <div><h3 data-now-title></h3><p data-now-origin></p></div>
+    </div>
+    <audio preload="none"></audio>
+    <div class="music-progress">
+      <span data-current>0:00</span>
+      <input aria-label="播放进度" data-seek type="range" min="0" max="1" step="0.1" value="0" disabled>
+      <span data-duration>0:00</span>
+    </div>
+    <div class="music-transport" role="group" aria-label="播放控制">
+      <button class="btn btn--soft" type="button" data-prev>上一首</button>
+      <button class="btn btn--primary" type="button" data-play>播放</button>
+      <button class="btn btn--soft" type="button" data-next>下一首</button>
+      <button class="btn btn--ghost" type="button" data-stop>停止</button>
+    </div>
+    <div class="music-options">
+      <label><input type="checkbox" data-loop> 单曲循环</label>
+      <label data-volume-label>音量 <input aria-label="音量" data-volume type="range" min="0" max="100" value="75"></label>
+    </div>
+    <p class="music-status" role="status">点击「播放」试听选中的曲目。</p>
+    <h3 class="music-list-title">内置曲库</h3>
+    <ul class="music-list" aria-label="选择曲目">
+      ${tracks.map((track, index) => `<li><button type="button" data-track="${index}" aria-pressed="false"><span><b>${track.title}</b><small>${track.origin}</small></span><span aria-hidden="true">♪</span></button></li>`).join('')}
+    </ul>
+    <p class="music-source">曲库为 CHIMERA 合成哼唱版。<a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noopener noreferrer">合成引擎来源</a></p>`;
+  const get = selector => root.querySelector(selector);
+  const audio = get('audio'), play = get('[data-play]'), seek = get('[data-seek]');
+  const status = get('[role=status]'), volume = get('[data-volume]');
+  const choices = [...root.querySelectorAll('[data-track]')];
+  let index = 0, playRequest = 0;
+  // Some iOS browsers only permit system volume changes.
+  audio.volume = .75;
+  if (audio.volume === .75) {
+    volume.addEventListener('input', () => { audio.volume = Number(volume.value) / 100; });
+  } else {
+    get('[data-volume-label]').textContent = '请用设备音量键调节';
+  }
+
+  function updateTime() {
+    seek.disabled = !Number.isFinite(audio.duration);
+    seek.max = seek.disabled ? 1 : audio.duration;
+    seek.value = audio.currentTime || 0;
+    get('[data-current]').textContent = timeLabel(audio.currentTime);
+    get('[data-duration]').textContent = timeLabel(audio.duration);
+  }
+  function select(next) {
+    index = (next + tracks.length) % tracks.length;
+    const track = tracks[index];
+    audio.src = trackURL(track);
+    get('[data-now-title]').textContent = track.title;
+    get('[data-now-origin]').textContent = track.origin + ' · 合成哼唱';
+    choices.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+    updateTime();
+    if ('mediaSession' in navigator && typeof MediaMetadata === 'function') {
+      navigator.mediaSession.metadata = new MediaMetadata({title:track.title, artist:'聚仁音乐室', album:'经典曲目 · 合成哼唱'});
+    }
+  }
+  async function start() {
+    const request = ++playRequest;
+    status.textContent = '正在加载《' + tracks[index].title + '》…';
+    try { await audio.play(); }
+    catch {
+      if (request === playRequest) status.textContent = '播放失败，请检查连接后再点「播放」。';
+    }
+  }
+  function change(next, autoplay) {
+    playRequest++;
+    select(next);
+    if (autoplay) start();
+    else status.textContent = '已选《' + tracks[index].title + '》，点击「播放」试听。';
+  }
+  function stop() {
+    playRequest++;
+    audio.pause();
+    audio.currentTime = 0;
+    status.textContent = '已停止。';
+  }
+  play.addEventListener('click', () => {
+    if (audio.paused) start();
+    else { playRequest++; audio.pause(); status.textContent = '已暂停。'; }
+  });
+  get('[data-stop]').addEventListener('click', stop);
+  get('[data-prev]').addEventListener('click', () => change(index-1, !audio.paused));
+  get('[data-next]').addEventListener('click', () => change(index+1, !audio.paused));
+  choices.forEach((button, i) => button.addEventListener('click', () => {
+    if (i === index && !audio.paused) return;
+    if (i === index) start();
+    else change(i, true);
+  }));
+  seek.addEventListener('input', () => { if (!seek.disabled) audio.currentTime = Number(seek.value); });
+  get('[data-loop]').addEventListener('change', event => { audio.loop = event.target.checked; });
+  for (const event of ['timeupdate','durationchange','loadedmetadata','emptied']) audio.addEventListener(event, updateTime);
+  audio.addEventListener('playing', () => {
+    play.textContent = '暂停';
+    status.textContent = '正在播放《' + tracks[index].title + '》。';
+  });
+  audio.addEventListener('pause', () => { play.textContent = '播放'; });
+  audio.addEventListener('ended', () => {
+    play.textContent = '播放';
+    status.textContent = '《' + tracks[index].title + '》播放完毕。';
+  });
+  audio.addEventListener('error', () => {
+    play.textContent = '播放';
+    status.textContent = '暂时无法读取曲目，请稍后重试。';
+  });
+  if ('mediaSession' in navigator) {
+    for (const [event, handler] of Object.entries({
+      play:start, pause:()=>audio.pause(), stop, previoustrack:()=>change(index-1,true), nexttrack:()=>change(index+1,true),
+    })) {
+      try { navigator.mediaSession.setActionHandler(event,handler); }
+      catch { /* Optional controls vary across browsers. */ }
+    }
+  }
+  select(index);
+}

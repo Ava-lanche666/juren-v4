@@ -1,28 +1,20 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="night">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CHIMERA 音乐室 · 聚仁</title>
-<style>
-:root{color-scheme:dark;background:#101424;color:#f3f5ff;font-family:system-ui,sans-serif}
-*{box-sizing:border-box}
-body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto 1fr}
-header{padding:16px max(16px,env(safe-area-inset-left));background:linear-gradient(125deg,#252c49,#171e34);border-bottom:1px solid #424d72}
-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-nav a{color:#d9e4ff;text-decoration:none;padding:9px 13px;border:1px solid #526083;border-radius:999px}
-nav a:focus-visible{outline:2px solid #bbcfff}
-h1{font-size:1.28rem;margin:8px 0}
-p{font-size:.96rem;line-height:1.6;margin:5px 0 0;color:#d6dcef}
-iframe{display:block;border:0;width:100%;height:100%;min-height:68dvh;background:#101424}
-</style>
+<title>音乐室 · 聚仁</title>
+<link rel="stylesheet" href="./assets/juren.css?v=47">
+<link rel="stylesheet" href="./assets/study-tools.css?v=57">
 </head>
-<body>
-<header>
-<nav aria-label="音乐室导航"><a href="./#timeline">返回聚仁</a><a href="https://www.chimera.audio/" target="_blank" rel="noopener noreferrer">打开原版 CHIMERA</a></nav>
-<h1>CHIMERA 音乐室</h1>
-<p>联网后，在合成器的 <b>SING</b> 模式，从 <b>Tune</b> 下拉菜单选择曲目，再点 <b>SING</b> 播放。内置《送别》《小星星》《樱花》《Daisy Bell》等。</p>
-</header>
-<iframe src="https://www.chimera.audio/" title="Jameson Hodge 的 CHIMERA 人声合成器" allow="autoplay" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-downloads"></iframe>
+<body class="music-page">
+<main class="music-page-main">
+  <header class="music-panel-head"><h1>聚仁音乐室</h1><a class="btn btn--soft" href="./#timeline">返回聚仁</a></header>
+  <div id="standalonePlayer" class="music-player"></div>
+</main>
+<script type="module">
+import { bindMusicPlayer } from './js/music-player.js?v=57';
+bindMusicPlayer(document.getElementById('standalonePlayer'));
+</script>
 </body>
 </html>
