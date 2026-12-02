@@ -2,7 +2,7 @@
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { openStudyTool } from './study-tools.js?v=51';
+import { openStudyTool } from './study-tools.js?v=52';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=45';
@@ -1142,6 +1142,7 @@ function timelineHTML() {
         <div class="study-launcher-buttons">
           <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
           <button class="btn btn--soft" type="button" data-action="study-converter">${icon('upload', 16)} 文档转换</button>
+          <a class="btn btn--soft study-music-link" href="./music.html"><span aria-hidden="true">♪</span> CHIMERA 音乐室</a>
         </div>
       </section>
 
@@ -3077,7 +3078,7 @@ async function handleAction(action, ds = {}, el = null) {
       break;
     case 'study-calculator':
     case 'study-converter':
-      openStudyTool(openSheet, action === 'study-calculator' ? 'calculator' : 'converter');
+      openStudyTool(openSheet, action === 'study-calculator' ? 'calculator' : 'converter', recognizeQuestion);
       break;
     case 'go-coach-photo':
       ui.wrongMode = true;

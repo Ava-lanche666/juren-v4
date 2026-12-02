@@ -3,10 +3,11 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v51';
+const CACHE = 'juren-shell-v52';
 const SHELL = [
   './',
   './index.html',
+  './music.html',
   './assets/juren.css',
   './assets/juren.css?v=47',
   './assets/warm.css',
@@ -41,10 +42,10 @@ const SHELL = [
   './assets/people-collective.webp',
   './assets/zhixu.css',
   './js/app.js',
-  './js/app.js?v=51',
+  './js/app.js?v=52',
   './js/levels.js',
-  './js/study-tools.js?v=51',
-  './assets/study-tools.css?v=51',
+  './js/study-tools.js?v=52',
+  './assets/study-tools.css?v=52',
   './js/question-image.js',
   './js/theme.js',
   './js/theme.js?v=45',
@@ -91,14 +92,16 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
+    const musicPage = url.pathname === new URL('./music.html', self.registration.scope).pathname;
+    const page = musicPage ? './music.html' : './index.html';
     event.respondWith(
       fetch(req, { cache: 'no-store' })
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put('./index.html', copy)).catch(() => {});
+          if (res.ok) caches.open(CACHE).then((cache) => cache.put(page, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match('./index.html').then((hit) => hit || caches.match('./'))),
+        .catch(() => caches.match(page).then((hit) => hit || (musicPage ? Response.error() : caches.match('./')))),
     );
     return;
   }

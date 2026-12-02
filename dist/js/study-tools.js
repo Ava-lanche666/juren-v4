@@ -1,52 +1,119 @@
-export function calculate(expression) {
-  const source = expression.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').replaceAll('√', 'sqrt').replaceAll('π', 'pi');
-  if (source.length > 200) throw Error('算式最多 200 个字符。');
-  const tokens = source.match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[a-z]+|[^\s]/gi) || [];
-  let i = 0;
+const functions = {sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,ln:Math.log,log:Math.log10,exp:Math.exp,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};
+export function normalizeMath(expression) {
+  const supers = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  let text = expression.trim().replaceAll('×','*').replaceAll('·','*').replaceAll('÷','/').replaceAll('−','-').replaceAll('π','pi').replaceAll('\\pi','pi')
+    .replaceAll('（','(').replaceAll('）',')').replaceAll('，',',').replace(/\s*=\s*$/,'')
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, v => '^(' + [...v].map(c => c === '⁻' ? '-' : supers.indexOf(c)).join('') + ')')
+    .replace(/\$|\\left|\\right/g,'').replace(/\\(?:cdot|times)/g,'*').replace(/\\div/g,'/');
+  for (let i = 0; i < 12; i++) {
+    const prior = text;
+    text = text.replace(/\\(?:d?frac|tfrac)\{([^{}]*)\}\{([^{}]*)\}/g,'(($1)/($2))').replace(/\\sqrt\{([^{}]*)\}/g,'sqrt($1)');
+    if (text === prior) break;
+  }
+  return text.replace(/[{}]/g, c => c === '{' ? '(' : ')')
+    .replace(/\\(sin|cos|tan|ln|log|exp)\b/g,'$1')
+    .replace(/√\s*(\d+(?:\.\d+)?)/g,'sqrt($1)').replaceAll('√','sqrt');
+}
+export function calculate(expression, degrees = false) {
+  if (expression.length > 600) throw Error('算式最多 600 个字符。');
+  const tokens = normalizeMath(expression).match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[a-z]+|[^\s]/gi) || [];
+  let i = 0, evaluations = 0;
   const take = token => tokens[i] === token && Boolean(++i);
+  const requireToken = token => { if (!take(token)) throw Error('缺少 ' + token + '，请检查括号和参数。'); };
+  const number = token => /^(?:\d|\.\d)/.test(token || '');
+  const node = f => x => {
+    if (++evaluations > 150000) throw Error('算式的计算量过大。');
+    const result = f(x);
+    if (!Number.isFinite(result)) throw Error('结果超出范围，或算式无定义。');
+    return result;
+  };
   function sum() {
     let value = product();
     while (tokens[i] === '+' || tokens[i] === '-') {
-      const op = tokens[i++];
-      const right = product();
-      value = op === '+' ? value + right : value - right;
+      const op = tokens[i++], left = value, right = product();
+      value = node(x => op === '+' ? left(x) + right(x) : left(x) - right(x));
     }
     return value;
   }
   function product() {
     let value = unary();
-    while (tokens[i] === '*' || tokens[i] === '/') {
-      const op = tokens[i++];
-      const right = unary();
-      value = op === '*' ? value * right : value / right;
+    while (true) {
+      const op = tokens[i];
+      const implicit = op === '(' || /^[a-z]+$/i.test(op || '');
+      if (op !== '*' && op !== '/' && !implicit) break;
+      if (!implicit) i++;
+      const left = value, right = unary();
+      value = node(x => op === '/' ? left(x) / right(x) : left(x) * right(x));
     }
     return value;
   }
   function unary() {
-    if (take('-')) return -unary();
+    if (take('-')) { const value = unary(); return node(x => -value(x)); }
     if (take('+')) return unary();
     let value = atom();
-    while (take('%')) value /= 100;
-    return take('^') ? value ** unary() : value;
-  }
-  function group() {
-    const value = sum();
-    if (!take(')')) throw Error('缺少右括号。');
-    return value;
+    while (tokens[i] === '%' || tokens[i] === '!') {
+      const op = tokens[i++], operand = value;
+      value = node(x => {
+        const n = operand(x);
+        if (op === '%') return n / 100;
+        if (!Number.isInteger(n) || n < 0 || n > 170) throw Error('阶乘只支持 0 到 170 的整数。');
+        let f = 1;
+        for (let j = 2; j <= n; j++) f *= j;
+        return f;
+      });
+    }
+    if (!take('^')) return value;
+    const power = unary();
+    return node(x => value(x) ** power(x));
   }
   function atom() {
-    if (take('(')) return group();
-    const token = tokens[i++];
-    if (token === 'pi') return Math.PI;
-    if (token === 'e') return Math.E;
-    if (token === 'sqrt' && take('(')) return Math.sqrt(group());
-    if (/^(?:\d|\.\d)/.test(token || '')) return Number(token);
-    throw Error('请检查数字、运算符和括号。');
+    if (take('(')) { const value = sum(); requireToken(')'); return value; }
+    const token = tokens[i++]?.toLowerCase();
+    if (token === 'pi') return () => Math.PI;
+    if (token === 'e') return () => Math.E;
+    if (token === 'x') return node(x => x);
+    if (number(token)) return node(() => Number(token));
+    if (!Object.hasOwn(functions, token) && !['integral','diff','sum','pow','min','max'].includes(token)) throw Error('请检查算式，变量 x 仅用于积分、求导或求和。');
+    requireToken('(');
+    const first = sum(), args = [first];
+    while (take(',')) args.push(sum());
+    requireToken(')');
+    if (Object.hasOwn(functions, token)) {
+      if (args.length !== 1) throw Error(token + ' 需要一个参数。');
+      return node(x => {
+        const input = first(x);
+        const scale = degrees ? Math.PI / 180 : 1;
+        if (['sin','cos','tan'].includes(token)) return functions[token](input * scale);
+        if (['asin','acos','atan'].includes(token)) return functions[token](input) / scale;
+        return functions[token](input);
+      });
+    }
+    if (['min','max'].includes(token)) return node(x => Math[token](...args.map(arg => arg(x))));
+    if (args.length !== (['integral','sum'].includes(token) ? 3 : 2)) throw Error(token + ' 的参数数量不正确。');
+    return node(x => {
+      const a = args[1](x);
+      if (token === 'pow') return first(x) ** a;
+      if (token === 'diff') {
+        const h = Math.cbrt(Number.EPSILON) * Math.max(1, Math.abs(a));
+        return (first(a + h) - first(a - h)) / (2 * h);
+      }
+      const b = args[2](x);
+      if (token === 'sum') {
+        if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || b < a || b - a > 10000) throw Error('求和需要有效整数范围，最多 10001 项。');
+        let total = 0;
+        for (let j = 0; j <= b - a; j++) total += first(a + j);
+        return total;
+      }
+      // 复合 Simpson 法，返回定积分的数值近似。
+      const steps = 1024, h = (b - a) / steps;
+      let total = first(a) + first(b);
+      for (let j = 1; j < steps; j++) total += (j % 2 ? 4 : 2) * first(a + j * h);
+      return total * h / 3;
+    });
   }
-  const answer = sum();
-  if (i !== tokens.length) throw Error('请检查语法，乘法需要写乘号。');
-  if (!Number.isFinite(answer)) throw Error('结果超出范围，或算式无定义。');
-  return Number(answer.toPrecision(14));
+  const run = sum();
+  if (i !== tokens.length) throw Error('请检查多余的字符或缺失的运算符。');
+  return Number(run().toPrecision(12));
 }
 
 const encoder = new TextEncoder();
@@ -188,14 +255,114 @@ function save(blob, filename) {
 }
 
 const calculatorHTML = `
-  <form class="study-form" id="studyCalc">
-    <label class="field"><span>算式</span><input name="expression" maxlength="200" autocomplete="off" placeholder="例如 (12 + 8) ÷ 4"></label>
-    <output class="study-result" aria-live="polite">0</output>
-    <div class="study-keys">${['清空','(',')','⌫','√(','^','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','π','0','.','='].map(key =>
+  <form class="study-form calc-workspace" id="studyCalc">
+    <div class="calc-screen">
+      <label class="field"><span>算式</span><textarea name="expression" rows="2" maxlength="600" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="例如 sin(π/6) + √(9)"></textarea></label>
+      <output class="study-result" aria-live="polite">0</output>
+    </div>
+    <div class="calc-toolbar">
+      <button class="btn btn--soft" type="button" data-ink-toggle aria-expanded="false" aria-controls="calcInk">手写输入</button>
+      <label class="field"><span>角度单位</span><select name="angle"><option value="rad">弧度 RAD</option><option value="deg">角度 DEG</option></select></label>
+    </div>
+    <section id="calcInk" class="calc-ink" hidden>
+      <p class="study-help">用手指、笔或鼠标书写。复杂公式建议分段写，再核对识别结果。</p>
+      <canvas width="960" height="320" aria-label="手写算式画板"></canvas>
+      <div class="calc-toolbar">
+        <button class="btn btn--ghost" type="button" data-ink-undo>撤销一笔</button>
+        <button class="btn btn--ghost" type="button" data-ink-clear>清空</button>
+        <button class="btn btn--primary" type="button" data-ink-read>识别手写</button>
+      </div>
+      <p class="study-status" role="status"></p>
+    </section>
+    <div class="study-keys calc-functions">${['sin(','cos(','tan(','ln(','log(','√(','^','!'].map(key =>
+      '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key.replace('(', '') + '</button>').join('')}</div>
+    <div class="study-keys">${['清空','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','π','0','.','+','%','e',',','='].map(key =>
       key === '=' ? '<button class="btn btn--primary" type="submit">=</button>' :
         '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key + '</button>').join('')}</div>
-    <p class="study-help">支持括号、幂、平方根和百分比（25% = 0.25）。键盘输入后按 Enter 计算。</p>
+    <details class="calc-examples"><summary>积分、求导与求和</summary>
+      <p>数值定积分 <code>integral(x^2,0,1)</code><br>指定点数值导数 <code>diff(x^3,2)</code><br>整数求和 <code>sum(x^2,1,10)</code></p>
+    </details>
   </form>`;
+
+function enableHandwriting(form, recognize) {
+  const panel = form.querySelector('#calcInk');
+  const canvas = panel.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const status = panel.querySelector('[role=status]');
+  const read = panel.querySelector('[data-ink-read]');
+  const strokes = [];
+  let active = null;
+  function paint() {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = ctx.fillStyle = '#111';
+    ctx.lineWidth = 6;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const stroke of strokes) {
+      ctx.beginPath();
+      ctx.moveTo(...stroke[0]);
+      for (const point of stroke.slice(1)) ctx.lineTo(...point);
+      if (stroke.length > 1) ctx.stroke();
+      else { ctx.arc(...stroke[0], 3, 0, 2 * Math.PI); ctx.fill(); }
+    }
+    read.disabled = !strokes.length || Boolean(active);
+  }
+  function point(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return [(event.clientX - bounds.left) * canvas.width / bounds.width, (event.clientY - bounds.top) * canvas.height / bounds.height];
+  }
+  form.querySelector('[data-ink-toggle]').addEventListener('click', event => {
+    panel.hidden = !panel.hidden;
+    event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (active || event.button !== 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    active = { id: event.pointerId, points: [point(event)] };
+    strokes.push(active.points);
+    paint();
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (active?.id !== event.pointerId) return;
+    active.points.push(point(event));
+    paint();
+  });
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(type, event => {
+    if (active?.id !== event.pointerId) return;
+    active = null;
+    paint();
+  });
+  panel.querySelector('[data-ink-undo]').addEventListener('click', () => { if (!active) { strokes.pop(); paint(); } });
+  panel.querySelector('[data-ink-clear]').addEventListener('click', () => { if (!active) { strokes.length = 0; paint(); } });
+  let busy = false;
+  read.addEventListener('click', async () => {
+    if (busy || !strokes.length || active) return;
+    busy = true;
+    read.textContent = '识别中…';
+    status.textContent = '正在准备本机识别模型…';
+    try {
+      const { text } = await recognize(canvas.toDataURL('image/png'), progress => {
+        if (progress.status === 'recognizing text') status.textContent = '正在识别手写算式…';
+      });
+      const draft = normalizeMath(text.replace(/[０-９．＋－＝]/g, c => c.normalize('NFKC')).replace(/[\r\n]+/g, ' '));
+      if (!draft) { status.textContent = '没有识别到算式，可以写大一些再试。'; return; }
+      const input = form.elements.expression;
+      const start = input.selectionStart, end = input.selectionEnd;
+      if (input.value.length - (end - start) + draft.length > input.maxLength) {
+        status.textContent = '插入后超过 600 字符，请先删减算式。';
+        return;
+      }
+      input.setRangeText(draft, start, end, 'end');
+      status.textContent = '已插入识别稿。请核对公式，再点等号。';
+    } catch {
+      status.textContent = '手写识别暂不可用。请联网重试，也可以键入算式。';
+    } finally {
+      busy = false;
+      read.textContent = '识别手写';
+    }
+  });
+  paint();
+}
 
 const converterHTML = `
   <form class="study-form" id="studyConvert">
@@ -207,7 +374,7 @@ const converterHTML = `
     <button class="btn btn--primary" type="submit">转换并保存</button>
   </form>`;
 
-export function openStudyTool(openSheet, kind) {
+export function openStudyTool(openSheet, kind, recognize) {
   const isCalc = kind === 'calculator';
   openSheet({
     title: isCalc ? '计算器' : '文档转换',
@@ -224,9 +391,13 @@ export function openStudyTool(openSheet, kind) {
       else if (key === '⌫') input.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
       else if (input.value.length - (end - start) + key.length <= input.maxLength) input.setRangeText(key, start, end, 'end');
     });
+    enableHandwriting(form, recognize);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
+    });
     form.addEventListener('submit', event => {
       event.preventDefault();
-      try { output.textContent = String(calculate(input.value)); }
+      try { output.textContent = String(calculate(input.value, form.elements.angle.value === 'deg')); }
       catch (error) { output.textContent = error.message; }
     });
     return;
