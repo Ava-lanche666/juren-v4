@@ -206,21 +206,11 @@ export async function wordXml(buffer) {
       if (start + size > bytes.length) break;
       const packed = bytes.subarray(start, start + size);
       if (method === 0 && size === expected) return decoder.decode(packed);
-      if (method === 8 && typeof DecompressionStream === 'function') {
-        const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-        const out = new Uint8Array(expected);
-        let written = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (written + value.length > expected) {
-            await reader.cancel();
-            throw Error('Word 正文超过可处理的大小。');
-          }
-          out.set(value, written);
-          written += value.length;
-        }
-        if (written === expected) return decoder.decode(out);
+      if (method === 8) {
+        const { inflateSync } = await import('./vendor/inflate.mjs');
+        const out = inflateSync(packed,{out:new Uint8Array(expected)});
+        if (out.length === expected && (crc32(out) >>> 0) === v.getUint32(p+16,true)) return decoder.decode(out);
+        throw Error('Word 正文损坏或压缩数据不完整。');
       }
       break;
     }
@@ -271,35 +261,39 @@ function save(blob, filename) {
 const calculatorHTML = `
   <form class="study-form calc-workspace" id="studyCalc">
     <div class="calc-screen">
-      <label class="field"><span>算式</span><textarea name="expression" rows="2" maxlength="600" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="例如 sin(π/6) + √(9)"></textarea></label>
+      <label class="field"><span>算式</span><textarea name="expression" rows="1" maxlength="600" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="例如 sin(π/6) + √(9)"></textarea></label>
       <output class="study-result" aria-live="polite">0</output>
     </div>
-    <div class="calc-toolbar">
-      <button class="btn btn--soft" type="button" data-ink-toggle aria-expanded="false" aria-controls="calcInk">手写输入</button>
-      <label class="field"><span>角度单位</span><select name="angle"><option value="rad">弧度 RAD</option><option value="deg">角度 DEG</option></select></label>
+    <div class="calc-mode-bar">
+      <div class="segmented" role="group" aria-label="计算器输入方式">
+        <button class="is-active" type="button" data-calc-mode="keyboard" aria-pressed="true" aria-controls="calcKeyboard">键盘</button>
+        <button type="button" data-calc-mode="ink" aria-pressed="false" aria-controls="calcInk">手写</button>
+      </div>
+      <label class="field"><span>角度</span><select name="angle"><option value="rad">弧度</option><option value="deg">角度</option></select></label>
     </div>
     <section id="calcInk" class="calc-ink" hidden>
-      <p class="study-help">支持分数、上标、根式和多行。首次使用需下载约 50 MB 的模型与运行组件，笔迹在本机识别。请核对识别稿再计算。</p>
-      <small class="study-help">识别模型 <a href="https://github.com/aburousan/ink2latex" target="_blank" rel="noopener">ink2latex</a>（Kazi Abu Rousan，基于 Google MathWriting，权重 <a href="./js/vendor/ink2latex/WEIGHTS_LICENSE.md" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>）</small>
       <canvas width="960" height="640" aria-label="手写算式画板"></canvas>
-      <p class="study-status calc-ink-status" role="status">写完后点「识别手写」。</p>
-      <div class="calc-toolbar">
-        <button class="btn btn--ghost" type="button" data-ink-undo>撤销一笔</button>
+      <div class="calc-ink-actions">
+        <button class="btn btn--ghost" type="button" data-ink-undo>撤销</button>
         <button class="btn btn--ghost" type="button" data-ink-clear>清空</button>
-        <button class="btn btn--primary" type="button" data-ink-read>识别手写</button>
+        <button class="btn btn--soft" type="button" data-ink-read>识别</button>
+        <button class="btn btn--primary" type="button" data-ink-calculate>计算</button>
       </div>
+      <p class="study-status calc-ink-status" role="status">写完后点「识别」，核对算式再计算。</p>
       <div class="ink-preview math-preview" data-ink-preview hidden></div>
       <div class="ink-candidates" data-ink-candidates></div>
-      <button class="btn btn--soft" type="button" data-ink-calculate hidden>计算当前算式</button>
+      <details class="calc-examples"><summary>手写帮助</summary><p>支持分数、上标、根式和多行。首次使用需下载约 50 MB 的模型与运行组件，笔迹在本机识别。模型 <a href="https://github.com/aburousan/ink2latex" target="_blank" rel="noopener">ink2latex</a>（Kazi Abu Rousan，基于 Google MathWriting，权重 <a href="./js/vendor/ink2latex/WEIGHTS_LICENSE.md" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>）。</p></details>
     </section>
-    <div class="study-keys calc-functions">${['sin(','cos(','tan(','ln(','log(','√(','^','!'].map(key =>
-      '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key.replace('(', '') + '</button>').join('')}</div>
-    <div class="study-keys">${['清空','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','π','0','.','+','%','e',',','='].map(key =>
-      key === '=' ? '<button class="btn btn--primary" type="submit">=</button>' :
-        '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key + '</button>').join('')}</div>
-    <details class="calc-examples"><summary>积分、求导与求和</summary>
-      <p>数值定积分 <code>integral(x^2,0,1)</code><br>指定点数值导数 <code>diff(x^3,2)</code><br>整数求和 <code>sum(x^2,1,10)</code></p>
-    </details>
+    <section id="calcKeyboard" class="calc-keyboard">
+      <div class="study-keys">${['清空','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','.','0','+','='].map(key =>
+        key === '=' ? '<button class="btn btn--primary" type="submit" aria-label="计算">=</button>' :
+          '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key + '</button>').join('')}</div>
+      <details class="calc-examples"><summary>科学函数与更多符号</summary>
+        <div class="study-keys calc-functions">${['sin(','cos(','tan(','ln(','log(','√(','^','!','π','e','%',','].map(key =>
+          '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key.replace('(', '') + '</button>').join('')}</div>
+        <p>数值定积分 <code>integral(x^2,0,1)</code>，指定点数值导数 <code>diff(x^3,2)</code>，整数求和 <code>sum(x^2,1,10)</code>。</p>
+      </details>
+    </section>
   </form>`;
 
 function enableHandwriting(form) {
@@ -309,7 +303,13 @@ function enableHandwriting(form) {
   const status = panel.querySelector('[role=status]');
   const read = panel.querySelector('[data-ink-read]');
   const solve = panel.querySelector('[data-ink-calculate]');
-  solve.addEventListener('click', () => form.requestSubmit());
+  solve.addEventListener('click', () => {
+    if (!form.elements.expression.value.trim()) {
+      status.textContent = '请先识别手写，或在顶部输入算式。';
+      return;
+    }
+    form.requestSubmit();
+  });
   const strokes = [];
   let active = null, revision = 0, draftRevision = 0, warming = false;
   let busy = false;
@@ -332,13 +332,20 @@ function enableHandwriting(form) {
     const bounds = canvas.getBoundingClientRect();
     return [(event.clientX - bounds.left) * canvas.width / bounds.width, (event.clientY - bounds.top) * canvas.height / bounds.height];
   }
-  form.querySelector('[data-ink-toggle]').addEventListener('click', event => {
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden && !warming) {
+  const keyboard = form.querySelector('#calcKeyboard');
+  const modes = [...form.querySelectorAll('[data-calc-mode]')];
+  for (const button of modes) button.addEventListener('click', () => {
+    const ink = button.dataset.calcMode === 'ink';
+    panel.hidden = !ink;
+    keyboard.hidden = ink;
+    for (const tab of modes) {
+      tab.classList.toggle('is-active', tab === button);
+      tab.setAttribute('aria-pressed', String(tab === button));
+    }
+    if (ink && !warming) {
       warming = true;
       useInkModel().catch(() => { warming = false; });
     }
-    event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
   });
   // Safari also needs non-passive touch handling to block page drag in the pad.
   for (const type of ['touchstart', 'touchmove']) {
@@ -381,7 +388,7 @@ function enableHandwriting(form) {
         return;
       }
       input.value = draft;
-      solve.hidden = false;
+
       const previewRequest = ++draftRevision;
       import('./question-image.js?v=55').then(module => module.loadMathRenderer()).then(katex => {
         if (draftRevision !== previewRequest || !form.isConnected) return;
@@ -393,7 +400,7 @@ function enableHandwriting(form) {
     }
     candidates.replaceChildren();
     preview.hidden = true;
-    solve.hidden = true;
+
     busy = true;
     paint();
     read.textContent = '识别中…';
@@ -423,7 +430,7 @@ function enableHandwriting(form) {
     } finally {
       busy = false;
       if (submitted !== revision && form.isConnected) status.textContent = '笔画已改变，点击「识别手写」读取当前算式。';
-      read.textContent = '识别手写';
+      read.textContent = '识别';
       paint();
     }
   });

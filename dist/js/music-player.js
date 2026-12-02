@@ -1,4 +1,4 @@
-import { bindCustomMusic } from './music-custom.js?v=61';
+import { bindCustomMusic } from './music-custom.js?v=62';
 import { pinTrack, readPinnedTracks, unpinTrack } from './music-library.js?v=61';
 
 const builtInTracks = [
@@ -57,9 +57,18 @@ export function bindMusicPlayer(root) {
       </div>
       <div class="music-options">
         <label><input type="checkbox" data-nasal> 轻鼻音</label>
-        <label><input type="checkbox" data-fast> 总是快速哼唱</label>
+        <label>演唱方式 <select data-voice-mode>
+          <option value="auto">有歌词就唱</option>
+          <option value="custom">自己填歌词</option>
+          <option value="midi">演唱 MIDI 歌词</option>
+          <option value="hum">快速哼唱</option>
+        </select></label>
       </div>
-      <p class="music-source">搜索维基共享资源、互联网档案馆及公告牌曲谱库。有可用英文歌词的 MIDI 可尝试演唱，需要更长合成时间。</p>
+      <label class="music-lyrics" data-lyric-field hidden>中文或英文歌词
+        <textarea data-lyrics rows="3" maxlength="3000" placeholder="例如：一闪一闪亮晶晶 -"></textarea>
+        <small>从主旋律开头按字或英文音节配音。用空格隔开的「-」可将上个字拖到下一音符。歌词短于曲谱时只唱对应片段。</small>
+      </label>
+      <p class="music-source">搜索维基共享资源、互联网档案馆及公告牌曲谱库。许多曲谱只含旋律，可选择「自己填歌词」让 CHIMERA 演唱。</p>
       <p class="music-status" role="status" data-score-status></p>
       <ul class="music-list music-score-results" data-score-results aria-label="曲谱搜索结果"></ul>
     </details>

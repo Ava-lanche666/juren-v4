@@ -3,11 +3,11 @@ import { makeDayPlans } from './day-plan.js?v=61';
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { bindMusicDock } from './music-dock.js?v=61';
-import { openStudyTool } from './study-tools.js?v=61';
+import { bindMusicDock } from './music-dock.js?v=62';
+import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=62';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
-import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=61';
+import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=62';
 import * as remember from './remember.js';
 import { icon, weatherMeta, weatherIcon, weatherTip } from './icons.js';
 import {
@@ -516,6 +516,7 @@ function updateWeatherChip() {
 
 function navigate(view, replace = false) {
   if (!state) return;
+  if (view !== 'timeline') closeDocumentTool(false);
   ui.view = view;
   if (location.hash !== `#${view}`) {
     if (replace) history.replaceState(null, '', `#${view}`);
@@ -918,6 +919,7 @@ function scheduleAutoLock() {
 async function lockApp(auto = false) {
   if (!state) return;
   closeLevelUp();
+  closeDocumentTool(false,true);
   clearTimeout(ui.lockTimer);
   clearInterval(ui.clockTimer);
   clearInterval(ui.focus.timer);
@@ -963,6 +965,10 @@ function bindGlobalEvents() {
   $('#quickAddBtn').addEventListener('click', () => openEventSheet());
   $('#weatherChip').addEventListener('click', openCitySheet);
   $('#sheetClose').addEventListener('click', closeSheet);
+  $('#documentToolClose').addEventListener('click', () => closeDocumentTool());
+  $('#documentTool').addEventListener('keydown', event => {
+    if (event.key === 'Escape') { event.preventDefault(); closeDocumentTool(); }
+  });
   $('#levelUpContinue').addEventListener('click', closeLevelUp);
   $('#levelUp').addEventListener('click', (event) => { if (event.target === $('#levelUp')) closeLevelUp(); });
   window.addEventListener('keydown', (event) => {
@@ -1145,7 +1151,7 @@ function timelineHTML() {
         <h3 id="studyLauncherTitle">学习工具</h3>
         <div class="study-launcher-buttons">
           <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
-          <a class="btn btn--soft" href="./document.html">${icon('upload', 16)} 文档转换</a>
+          <button class="btn btn--soft" type="button" data-action="study-converter" aria-controls="documentTool">${icon('upload', 16)} 文档转换</button>
         </div>
       </section>
 
@@ -1369,7 +1375,7 @@ function coachHTML() {
       <div class="coach-layout">
         <section class="chat-panel" aria-label="与错题教练对话">
           <div class="chat-head">
-            <span class="coach-avatar">序</span>
+            <span class="coach-avatar coach-avatar-art" aria-hidden="true"></span>
             <div class="chat-head-info">
               <b>聚仁教练</b>
               <small><i class="status-dot"></i>${isServer ? `模型网关 · ${esc(state.profile.settings.aiModel || '默认模型')}` : isDirect ? `自己的 API · ${esc(state.profile.settings.aiModel || '模型')}` : '本地推演 · 数据不出设备'}</small>
@@ -1465,7 +1471,7 @@ function chatMessageHTML(m) {
   if (m.role === 'assistant' && m.kind === 'analysis' && q) {
     return `
       <div class="msg msg--assistant">
-        <span class="msg-avatar">序</span>
+        <span class="msg-avatar coach-avatar-art" aria-hidden="true"></span>
         <div class="msg-wrap">
           <div class="msg-meta"><b>聚仁教练</b><span>${timeAgo(m.createdAt)}</span></div>
           ${analysisCardHTML(q)}
@@ -1475,7 +1481,7 @@ function chatMessageHTML(m) {
   const isUser = m.role === 'user';
   return `
     <div class="msg ${isUser ? 'msg--user' : 'msg--assistant'}">
-      <span class="msg-avatar">${isUser ? esc(initials(state.profile.name)) : '序'}</span>
+      <span class="msg-avatar ${isUser ? '' : 'coach-avatar-art'}">${isUser ? esc(initials(state.profile.name)) : ''}</span>
       <div class="msg-wrap">
         <div class="msg-meta"><b>${isUser ? esc(state.profile.name) : '聚仁教练'}</b><span>${timeAgo(m.createdAt)}</span></div>
         <div class="msg-bubble">
@@ -1534,7 +1540,7 @@ function chatStartersHTML() {
 function typingHTML() {
   return `
     <div class="msg msg--assistant">
-      <span class="msg-avatar">序</span>
+      <span class="msg-avatar coach-avatar-art" aria-hidden="true"></span>
       <div class="msg-wrap">
         <div class="msg-meta"><b>聚仁教练</b><span>正在整理</span></div>
         <div class="msg-bubble"><span class="typing"><i></i><i></i><i></i></span></div>
@@ -2140,6 +2146,25 @@ function settingsHTML() {
 /* =========================================================
    弹层：日程 / 导入 / 错题 / 备份 / 城市
    ========================================================= */
+
+function openDocumentTool() {
+  const panel = $('#documentTool');
+  const root = $('#documentToolForm');
+  if (!root.firstElementChild) {
+    root.innerHTML = converterHTML;
+    bindDocumentConverter(root.querySelector('form'));
+  }
+  panel.hidden = false;
+  $('#documentToolTitle').focus({preventScroll:true});
+}
+
+function closeDocumentTool(restoreFocus = true, clear = false) {
+  const panel = $('#documentTool');
+  if (panel.hidden && !clear) return;
+  panel.hidden = true;
+  if (clear) $('#documentToolForm').replaceChildren();
+  if (restoreFocus) $('[data-action="study-converter"]')?.focus({preventScroll:true});
+}
 
 function openSheet({ title, kicker = 'DETAIL', body }) {
   $('#sheetTitle').textContent = title;
@@ -3087,6 +3112,9 @@ async function handleAction(action, ds = {}, el = null) {
       break;
     case 'go-coach':
       navigate('coach');
+      break;
+    case 'study-converter':
+      openDocumentTool();
       break;
     case 'study-calculator':
       openStudyTool(openSheet, 'calculator');

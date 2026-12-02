@@ -1,3 +1,4 @@
+import { singableWords } from './sung-lyrics.js?v=62';
 import { Midi, parseMidi, HumanVoice, BODY_FEMALE, midiToHz, planSong, letterToSound, syllabifySegments } from './vendor/chimera-midi.js?v=60';
 
 const rate = 24000;
@@ -45,17 +46,19 @@ function melodyFrom(bytes) {
   const mean = notes.reduce((sum, note) => sum + note.midi, 0) / notes.length;
   const shift = mean > 77 ? -12 : mean < 55 ? 12 : 0;
   let hasLyrics = false;
+  let previous;
   const melody = notes.map((note, i) => {
     const next = notes[i + 1];
     const span = Math.min(note.duration, (next?.time ?? Infinity) - note.time);
     const syl = lyrics.get(note.ticks);
-    if (syl) hasLyrics = true;
+    if (syl) { hasLyrics = true; previous = syl; }
+    const carried = previous ? {...previous,onset:[],melisma:true} : {text:'啦',onset:[],nucleus:{ipa:'a'},coda:[]};
     return {
       time: note.time - first,
       midi: Math.max(42, Math.min(88, note.midi + shift)),
       beats: span,
       gap: next ? next.time - note.time - span : Infinity,
-      syl: { ...(syl || {text:'啦', onset:[], nucleus:{ipa:'a'}, coda:[]}), wordEnd:true },
+      syl: { ...(syl || carried), wordEnd:true },
     };
   });
   return { melody, duration, hasLyrics };
@@ -134,16 +137,32 @@ function renderQuick(melody,duration,nasal,progress) {
   return output;
 }
 
-function render(bytes, {nasal = false, quick = false} = {}, progress) {
-  const { melody, duration, hasLyrics } = melodyFrom(bytes);
-  if (!hasLyrics || quick) return { buffer:wave(renderQuick(melody,duration,nasal,progress)), hasLyrics:false };
+async function render(bytes, {nasal = false, mode = 'auto', words = ''} = {}, progress) {
+  let { melody, duration, hasLyrics } = melodyFrom(bytes);
+  let lyricCount = 0;
+  let excerpt = false;
+  if (mode === 'custom') {
+    const notes = await singableWords(words);
+    if (notes.length > melody.length) throw Error('歌词需要 '+notes.length+' 个音符，这份曲谱的主旋律只有 '+melody.length+' 个。请减少歌词或换一份曲谱。');
+    excerpt = notes.length < melody.length;
+    melody = melody.slice(0,notes.length).map((note,index)=>({...note,syl:notes[index]}));
+    const last = melody.at(-1);
+    last.gap = Infinity;
+    duration = last.time + last.beats;
+    hasLyrics = true;
+    lyricCount = notes.filter(note=>!note.melisma).length;
+  }
+  if (mode === 'midi' && !hasLyrics) throw Error('这份 MIDI 没有可直接演唱的歌词。请选择「自己填歌词」，或换一份带歌词的曲谱。');
+  if (!hasLyrics || mode === 'hum') return { buffer:wave(renderQuick(melody,duration,nasal,progress)), hasLyrics:false };
   // Preserve the engine's 96 kHz simulation rate while exporting compact 24 kHz audio.
   const voice = createVoice(melody[0].midi);
   let phrase = [];
   const gestures = [];
-  for (const note of melody) {
+  for (let i=0; i<melody.length; i++) {
+    const note = melody[i];
     phrase.push(note);
-    if (note.gap < .12 && phrase.length < 12) {
+    const next = melody[i+1];
+    if (next && (next.syl.melisma || (note.gap < .12 && phrase.length < 12))) {
       note.beats += note.gap;
       continue;
     }
@@ -163,12 +182,12 @@ function render(bytes, {nasal = false, quick = false} = {}, progress) {
     voice.render(samples, i, Math.min(block, samples.length - i));
     if (i % (block * 64) === 0) progress(i / samples.length);
   }
-  return { buffer:wave(samples), hasLyrics };
+  return { buffer:wave(samples), hasLyrics, lyricCount, excerpt };
 }
 
-self.onmessage = ({data}) => {
+self.onmessage = async ({data}) => {
   try {
-    const result = render(data.bytes, data, progress => self.postMessage({ progress }));
+    const result = await render(data.bytes, data, progress => self.postMessage({ progress }));
     self.postMessage(result, [result.buffer]);
   } catch (error) {
     self.postMessage({ error:error.message || '这份曲谱无法合成。' });

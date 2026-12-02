@@ -1,3 +1,4 @@
+import { colorsFromWallpaper } from './wallpaper-colors.js?v=62';
 import { normalizePhoto } from './question-image.js?v=55';
 
 /* 界面风格是设备偏好；不写进加密学习数据，也不需要登录即可更换。 */
@@ -9,7 +10,7 @@ export const THEMES = [
   { id: 'aurora', name: '极光玻璃', detail: '轻盈的雾紫色与通透层次' },
   { id: 'graphite', name: '石墨黑', detail: '沉稳深灰，精细的薄荷色点缀' },
   { id: 'revolution', name: '东方红', detail: '镰刀锤子、红色版画与继续向前的力量' },
-  { id: 'custom', name: '自定义', detail: '用自己上传的图片作为背景' },
+  { id: 'custom', name: '自定义', detail: '上传背景，并从图片自动提取界面配色' },
   { id: 'plum', name: '梅', detail: '飞雪红梅、暖色纸面与冬日的静心' },
 ];
 
@@ -31,12 +32,28 @@ export function currentTheme() {
   return valid(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'warm';
 }
 
+let appliedImage;
+function applyPalette(colors) {
+  const root = document.documentElement;
+  for (const [key,value] of [
+    ['--wall-h',colors?.hue ?? 215],
+    ['--wall-s',(colors?.saturation ?? 26)+'%'],
+    ['--wall-tint',((colors?.light ?? 60) < 45 ? 92 : 96)+'%'],
+    ['--wall-opacity',(colors?.light ?? 60) < 35 ? .57 : .45],
+  ]) root.style.setProperty(key,String(value));
+}
 function applyWallpaper() {
   let wallpaper = '';
   try { wallpaper = localStorage.getItem(WALLPAPER_KEY) || ''; } catch { /* optional storage */ }
   const image = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(wallpaper) ? wallpaper : '';
   document.documentElement.style.setProperty('--custom-wallpaper', image ? 'url("' + image + '")' : 'none');
   for (const button of document.querySelectorAll('[data-wallpaper-remove]')) button.disabled = !image;
+  if (appliedImage === image) return;
+  appliedImage = image;
+  applyPalette();
+  if (image) colorsFromWallpaper(image).then(colors => {
+    if (appliedImage === image) applyPalette(colors);
+  }).catch(() => {});
 }
 
 function applyTheme(id) {
@@ -105,7 +122,7 @@ export function initTheme() {
       if (request !== wallpaperRequest) return;
       localStorage.setItem(WALLPAPER_KEY, photo);
       setTheme('custom');
-      if (status) status.textContent = '已应用，图片保存在本机。';
+      if (status) status.textContent = '已应用背景和自动配色，图片保存在本机。';
     } catch {
       if (request === wallpaperRequest && status) status.textContent = '无法保存图片，请换一张较小的 JPG、PNG 或 WebP。';
     }

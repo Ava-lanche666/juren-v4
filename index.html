@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="./assets/plum.css?v=34">
   <link rel="stylesheet" href="./assets/fracture.css?v=46">
   <link rel="stylesheet" href="./assets/levels.css?v=48">
-  <link rel="stylesheet" href="./assets/study-tools.css?v=61">
+  <link rel="stylesheet" href="./assets/study-tools.css?v=62">
 </head>
 <body>
   <div class="plum-snow" aria-hidden="true"></div>
@@ -292,6 +292,15 @@
         <span>设置</span>
       </button>
     </nav>
+    <section id="documentTool" class="document-tool" aria-labelledby="documentToolTitle" hidden>
+      <div class="document-tool-inner">
+        <header class="music-panel-head">
+          <h2 id="documentToolTitle" tabindex="-1">文档转换</h2>
+          <button id="documentToolClose" class="btn btn--soft" type="button">关闭</button>
+        </header>
+        <div id="documentToolForm"></div>
+      </div>
+    </section>
     <button id="musicDisc" class="music-disc" type="button" aria-label="打开音乐室" aria-controls="musicPanel" aria-expanded="false" title="点击打开音乐室，拖动唱片可移动">
       <span aria-hidden="true">♪</span>
     </button>
@@ -334,6 +343,6 @@
     <div class="noscript">聚仁需要启用 JavaScript 才能运行。你的数据不会被上传。</div>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=61"></script>
+  <script type="module" src="./js/app.js?v=62"></script>
 </body>
 </html>

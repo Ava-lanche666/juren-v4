@@ -101,7 +101,7 @@ export async function searchScores(query, signal, update = () => {}) {
 
 function synthesize(bytes, settings, signal, progress) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./music-render-worker.js?v=61', import.meta.url), { type:'module' });
+    const worker = new Worker(new URL('./music-render-worker.js?v=62', import.meta.url), { type:'module' });
     const cancel = () => finish(reject, new DOMException('Canceled', 'AbortError'));
     function finish(settle, data) {
       signal.removeEventListener('abort', cancel);
@@ -126,6 +126,10 @@ export function bindCustomMusic(root, addTrack) {
   const results = root.querySelector('[data-score-results]');
   const cancel = root.querySelector('[data-score-cancel]');
   const input = root.querySelector('[data-score-file]');
+  const voice = root.querySelector('[data-voice-mode]');
+  const words = root.querySelector('[data-lyrics]');
+  const lyricField = root.querySelector('[data-lyric-field]');
+  voice.addEventListener('change', () => { lyricField.hidden = voice.value !== 'custom'; });
   let job;
 
   function start(task) {
@@ -150,7 +154,12 @@ export function bindCustomMusic(root, addTrack) {
   }
 
   function makeTrack(title, read, source) {
-    const settings = {nasal:root.querySelector('[data-nasal]').checked, quick:root.querySelector('[data-fast]').checked};
+    const settings = {nasal:root.querySelector('[data-nasal]').checked, mode:voice.value, words:words.value.trim()};
+    if (settings.mode === 'custom' && !settings.words) {
+      status.textContent = '请先填写歌词，再点「合成播放」。';
+      words.focus();
+      return;
+    }
     start(async (signal, downloaded) => {
       status.textContent = '正在读取曲谱…';
       const bytes = await read(signal);
@@ -158,16 +167,17 @@ export function bindCustomMusic(root, addTrack) {
       if (signal.aborted) throw new DOMException('Canceled','AbortError');
       if (bytes.byteLength > maxSize) throw Error('请选择 2 MB 以内的 MIDI 曲谱。');
       status.textContent = 'CHIMERA 正在合成 · 0%';
-      const { buffer, hasLyrics } = await synthesize(bytes, settings, signal, fraction => {
+      const { buffer, hasLyrics, lyricCount, excerpt } = await synthesize(bytes, settings, signal, fraction => {
         if (!signal.aborted) status.textContent = 'CHIMERA 正在合成 · ' + Math.floor(fraction * 100) + '%';
       });
       if (signal.aborted) return;
       addTrack({
         id:crypto.randomUUID(), title, source,
-        origin:(hasLyrics ? '歌词演唱' : '快速哼唱') + (settings.nasal ? ' · 轻鼻音' : ''),
+        origin:(hasLyrics ? (excerpt ? '歌词演唱 · 片段' : '歌词演唱') : '快速哼唱') + (settings.nasal ? ' · 轻鼻音' : ''),
         blob: new Blob([buffer], { type:'audio/wav' }),
       });
-      status.textContent = '已合成并加入播放器。';
+      status.textContent = lyricCount ? '已唱出 '+lyricCount+' 个歌词音节，加入播放器。'
+        : hasLyrics ? '已用 MIDI 歌词合成并加入播放器。' : '曲谱以快速哼唱方式加入播放器。';
     });
   }
 

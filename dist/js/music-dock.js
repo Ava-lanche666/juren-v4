@@ -1,4 +1,4 @@
-import { bindMusicPlayer } from './music-player.js?v=61';
+import { bindMusicPlayer } from './music-player.js?v=62';
 
 export function bindMusicDock() {
   const disc = document.querySelector('#musicDisc');
