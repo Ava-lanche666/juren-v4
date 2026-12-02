@@ -155,3 +155,19 @@ html:has(#sheet[open] .calc-ink:not([hidden])) { overscroll-behavior:none; }
     background:linear-gradient(var(--line-strong),var(--line-strong)) center 18px / 3px 40px no-repeat;
   }
 }
+.calc-ink-status {
+  min-height:2.5em; margin:0; padding:7px 10px;
+  border:1px solid var(--line); border-radius:var(--r-sm); background:var(--surface-2);
+}
+.calc-ink [data-ink-calculate][hidden] { display:none; }
+.music-guide { position:relative; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.music-guide p { margin:6px 0; }
+.music-help { z-index:1; font-size:max(14px,calc(14px * var(--user-font-scale))); }
+.music-help summary { cursor:pointer; padding:8px; }
+.music-help dl {
+  position:absolute; inset:100% 0 auto 0; max-height:42dvh; overflow:auto; overscroll-behavior:contain;
+  margin:0; padding:12px; border-radius:var(--r-sm); border:1px solid var(--line);
+  background:var(--surface); box-shadow:var(--glass-shadow); line-height:1.5;
+}
+.music-help dt { font-weight:700; }
+.music-help dd { margin:2px 0 8px; color:var(--ink-2); }

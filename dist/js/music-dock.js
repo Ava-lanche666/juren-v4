@@ -21,13 +21,17 @@ export function bindMusicDock() {
   }
 
   function setOpen(open) {
-    if (open && !frame.getAttribute('src')) frame.src = 'https://www.chimera.audio/';
+    const firstOpen = open && !frame.getAttribute('src');
+    if (firstOpen) frame.src = 'https://www.chimera.audio/';
     // Keep one iframe attached across renders and while minimized so its audio session survives.
     panel.classList.toggle('is-minimized', !open);
     panel.inert = !open;
     panel.setAttribute('aria-hidden', String(!open));
     disc.setAttribute('aria-expanded', String(open));
     (open ? minimize : disc).focus({ preventScroll: true });
+    if (firstOpen && window.matchMedia('(max-width:700px), (pointer:coarse)').matches) {
+      requestAnimationFrame(() => scrollToSong('instant'));
+    }
   }
 
   disc.addEventListener('pointerdown', event => {
@@ -56,13 +60,16 @@ export function bindMusicDock() {
     setOpen(panel.classList.contains('is-minimized'));
   });
   minimize.addEventListener('click', () => setOpen(false));
+  function scrollToSong(behavior) {
+    scroll.scrollTo({ top: Math.max(200, Math.round(frame.clientWidth * 1.35)), behavior });
+  }
   panel.querySelector('.music-scroll-tools').addEventListener('click', event => {
     const direction = event.target.closest('[data-music-scroll]')?.dataset.musicScroll;
     if (!direction) return;
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     if (direction === 'song') {
       // CHIMERA lays the voice illustration before the song block on narrow screens.
-      scroll.scrollTo({ top: Math.max(200, Math.round(frame.clientWidth * 1.35)), behavior });
+      scrollToSong(behavior);
       return;
     }
     scroll.scrollBy({ top: Math.round(scroll.clientHeight * 0.7) * (direction === 'up' ? -1 : 1), behavior });

@@ -1,3 +1,5 @@
+import { recognizeStructuredInk } from './structured-ink.js?v=56';
+
 const functions = {sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,ln:Math.log,log:Math.log10,exp:Math.exp,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};
 export function normalizeMath(expression) {
   const supers = '⁰¹²³⁴⁵⁶⁷⁸⁹';
@@ -277,12 +279,13 @@ const calculatorHTML = `
     <section id="calcInk" class="calc-ink" hidden>
       <p class="study-help">用手指、笔或鼠标书写。复杂公式建议分段写，再核对识别结果。</p>
       <canvas width="960" height="640" aria-label="手写算式画板"></canvas>
+      <p class="study-status calc-ink-status" role="status">写完后点「识别手写」。</p>
       <div class="calc-toolbar">
         <button class="btn btn--ghost" type="button" data-ink-undo>撤销一笔</button>
         <button class="btn btn--ghost" type="button" data-ink-clear>清空</button>
         <button class="btn btn--primary" type="button" data-ink-read>识别手写</button>
       </div>
-      <p class="study-status" role="status"></p>
+      <button class="btn btn--soft" type="button" data-ink-calculate hidden>计算当前算式</button>
     </section>
     <div class="study-keys calc-functions">${['sin(','cos(','tan(','ln(','log(','√(','^','!'].map(key =>
       '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key.replace('(', '') + '</button>').join('')}</div>
@@ -300,6 +303,11 @@ function enableHandwriting(form, recognize, warmOCR) {
   const ctx = canvas.getContext('2d');
   const status = panel.querySelector('[role=status]');
   const read = panel.querySelector('[data-ink-read]');
+  const solve = panel.querySelector('[data-ink-calculate]');
+  solve.addEventListener('click', () => {
+    form.requestSubmit();
+    status.textContent = '计算结果：' + form.querySelector('output').textContent;
+  });
   const strokes = [];
   let active = null;
   function paint() {
@@ -352,6 +360,20 @@ function enableHandwriting(form, recognize, warmOCR) {
   let busy = false;
   read.addEventListener('click', async () => {
     if (busy || !strokes.length || active) return;
+    const input = form.elements.expression;
+    function insertDraft(draft) {
+      const start = input.selectionStart, end = input.selectionEnd;
+      if (input.value.length - (end - start) + draft.length > input.maxLength) {
+        status.textContent = '插入后超过 600 字符，请先删减算式。';
+        return;
+      }
+      input.setRangeText(draft, start, end, 'end');
+      status.textContent = '识别稿：' + draft + '。核对后可计算。';
+      solve.hidden = false;
+    }
+    solve.hidden = true;
+    const structured = recognizeStructuredInk(strokes);
+    if (structured) { insertDraft(structured); return; }
     busy = true;
     read.textContent = '识别中…';
     status.textContent = '正在准备本机识别模型…';
@@ -377,14 +399,7 @@ function enableHandwriting(form, recognize, warmOCR) {
         status.textContent = '没有识别到可靠的算式。请横向分段写，根式和上标也可用 √ 和 ^ 键补齐。';
         return;
       }
-      const input = form.elements.expression;
-      const start = input.selectionStart, end = input.selectionEnd;
-      if (input.value.length - (end - start) + draft.length > input.maxLength) {
-        status.textContent = '插入后超过 600 字符，请先删减算式。';
-        return;
-      }
-      input.setRangeText(draft, start, end, 'end');
-      status.textContent = '已插入识别稿。请核对公式，再点等号。';
+      insertDraft(draft);
     } catch (error) {
       status.textContent = error.message?.startsWith('识别超时') ? error.message : '手写识别暂不可用。请联网重试，也可以键入算式。';
     } finally {
