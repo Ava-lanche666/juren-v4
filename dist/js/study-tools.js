@@ -266,7 +266,7 @@ const calculatorHTML = `
     </div>
     <section id="calcInk" class="calc-ink" hidden>
       <p class="study-help">用手指、笔或鼠标书写。复杂公式建议分段写，再核对识别结果。</p>
-      <canvas width="960" height="320" aria-label="手写算式画板"></canvas>
+      <canvas width="960" height="640" aria-label="手写算式画板"></canvas>
       <div class="calc-toolbar">
         <button class="btn btn--ghost" type="button" data-ink-undo>撤销一笔</button>
         <button class="btn btn--ghost" type="button" data-ink-clear>清空</button>
@@ -315,6 +315,10 @@ function enableHandwriting(form, recognize) {
     panel.hidden = !panel.hidden;
     event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
   });
+  // Safari also needs non-passive touch handling to block page drag in the pad.
+  for (const type of ['touchstart', 'touchmove']) {
+    canvas.addEventListener(type, event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
+  }
   canvas.addEventListener('pointerdown', event => {
     if (active || event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
