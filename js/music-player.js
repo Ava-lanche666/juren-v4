@@ -1,5 +1,5 @@
 const tracks = [
-  { file: 'farewell-vocal', title: '送别', origin: '中文演唱 · 节选', vocal: true },
+  { file: 'farewell-complete', title: '送别', origin: '中文演唱 · 全段', vocal: true },
   { file: 'twinkle-vocal', title: '小星星', origin: '英文演唱', vocal: true },
   { file: 'mary-vocal', title: '玛丽有只小羊羔', origin: '英文演唱', vocal: true },
   { file: 'bridge-vocal', title: '伦敦桥', origin: '英文演唱', vocal: true },

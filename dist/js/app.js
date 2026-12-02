@@ -2,7 +2,7 @@
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { bindMusicDock } from './music-dock.js?v=58';
+import { bindMusicDock } from './music-dock.js?v=59';
 import { openStudyTool } from './study-tools.js?v=58';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
