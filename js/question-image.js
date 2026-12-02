@@ -106,7 +106,10 @@ export async function recognizeQuestion(dataUrl, onProgress = () => {}) {
     console.warn('[juren] PaddleOCR unavailable; trying lightweight OCR', error);
     onProgress({ status: 'falling back to lightweight OCR', progress: 0 });
   }
-  ocrLibrary ||= loadScript(`${root}ocr/tesseract.min.js`);
+  ocrLibrary ||= loadScript(`${root}ocr/tesseract.min.js`).catch(error => {
+    ocrLibrary = null;
+    throw error;
+  });
   await ocrLibrary;
   const worker = await window.Tesseract.createWorker('chi_sim', 1, {
     workerPath: `${root}ocr/worker.min.js`,
@@ -172,4 +175,67 @@ export function renderQuestionMath(source, katex = window.katex) {
     return `\u0001${tokens.length - 1}\u0002`;
   });
   return escape(placeholder).replace(/\u0001(\d+)\u0002/g, (_, index) => tokens[Number(index)]).replace(/\n/g, '<br>');
+}
+
+
+let handwritingWorker;
+function getHandwritingWorker() {
+  if (!handwritingWorker) {
+    handwritingWorker = (async () => {
+      ocrLibrary ||= loadScript(`${root}ocr/tesseract.min.js`).catch(error => {
+        ocrLibrary = null;
+        throw error;
+      });
+      await ocrLibrary;
+      const worker = await window.Tesseract.createWorker('chi_sim', 1, {
+        workerPath: `${root}ocr/worker.min.js`,
+        corePath: `${root}ocr/`,
+        langPath: `${root}ocr/lang/`,
+      });
+      try {
+        await worker.setParameters({ tessedit_pageseg_mode: '7' });
+        return worker;
+      } catch (error) {
+        await worker.terminate();
+        throw error;
+      }
+    })();
+    const pending = handwritingWorker;
+    pending.catch(() => {
+      if (handwritingWorker === pending) handwritingWorker = null;
+    });
+  }
+  return handwritingWorker;
+}
+
+export function warmHandwritingOCR() {
+  getHandwritingWorker().catch(() => {});
+}
+
+export async function recognizeHandwriting(dataUrl, onProgress = () => {}) {
+  const pending = getHandwritingWorker();
+  let timer, expired = false;
+  try {
+    return await Promise.race([
+      (async () => {
+        const worker = await pending;
+        if (expired) return;
+        onProgress({ status: 'recognizing text' });
+        const { data } = await worker.recognize(dataUrl);
+        return { text: data.text.trim() };
+      })(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          expired = true;
+          reject(new Error('识别超时。请检查网络，或分段写后再试。'));
+        }, 12000);
+      }),
+    ]);
+  } catch (error) {
+    if (handwritingWorker === pending) handwritingWorker = null;
+    pending.then(worker => worker.terminate()).catch(() => {});
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }

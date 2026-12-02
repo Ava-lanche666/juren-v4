@@ -2,8 +2,8 @@
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { bindMusicDock } from './music-dock.js?v=53';
-import { openStudyTool } from './study-tools.js?v=53';
+import { bindMusicDock } from './music-dock.js?v=54';
+import { openStudyTool } from './study-tools.js?v=54';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=45';
@@ -14,7 +14,7 @@ import {
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
 import * as ai from './ai.js';
-import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath } from './question-image.js';
+import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath, recognizeHandwriting, warmHandwritingOCR } from './question-image.js?v=54';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 
 /* ---------------- 基础工具 ---------------- */
@@ -3079,7 +3079,7 @@ async function handleAction(action, ds = {}, el = null) {
       break;
     case 'study-calculator':
     case 'study-converter':
-      openStudyTool(openSheet, action === 'study-calculator' ? 'calculator' : 'converter', recognizeQuestion);
+      openStudyTool(openSheet, action === 'study-calculator' ? 'calculator' : 'converter', recognizeHandwriting, warmHandwritingOCR);
       break;
     case 'go-coach-photo':
       ui.wrongMode = true;

@@ -284,7 +284,7 @@ const calculatorHTML = `
     </details>
   </form>`;
 
-function enableHandwriting(form, recognize) {
+function enableHandwriting(form, recognize, warmOCR) {
   const panel = form.querySelector('#calcInk');
   const canvas = panel.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -313,6 +313,7 @@ function enableHandwriting(form, recognize) {
   }
   form.querySelector('[data-ink-toggle]').addEventListener('click', event => {
     panel.hidden = !panel.hidden;
+    if (!panel.hidden) warmOCR();
     event.currentTarget.setAttribute('aria-expanded', String(!panel.hidden));
   });
   // Safari also needs non-passive touch handling to block page drag in the pad.
@@ -345,7 +346,20 @@ function enableHandwriting(form, recognize) {
     read.textContent = '识别中…';
     status.textContent = '正在准备本机识别模型…';
     try {
-      const { text } = await recognize(canvas.toDataURL('image/png'), progress => {
+      let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+      for (const stroke of strokes) for (const [x, y] of stroke) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      left = Math.max(0, Math.floor(left) - 18);
+      top = Math.max(0, Math.floor(top) - 18);
+      const crop = document.createElement('canvas');
+      crop.width = Math.max(1, Math.min(canvas.width, Math.ceil(right) + 18) - left);
+      crop.height = Math.max(1, Math.min(canvas.height, Math.ceil(bottom) + 18) - top);
+      crop.getContext('2d').drawImage(canvas, left, top, crop.width, crop.height, 0, 0, crop.width, crop.height);
+      const { text } = await recognize(crop.toDataURL('image/png'), progress => {
         if (progress.status === 'recognizing text') status.textContent = '正在识别手写算式…';
       });
       const draft = normalizeMath(text.replace(/[０-９．＋－＝]/g, c => c.normalize('NFKC')).replace(/[\r\n]+/g, ' '));
@@ -358,8 +372,8 @@ function enableHandwriting(form, recognize) {
       }
       input.setRangeText(draft, start, end, 'end');
       status.textContent = '已插入识别稿。请核对公式，再点等号。';
-    } catch {
-      status.textContent = '手写识别暂不可用。请联网重试，也可以键入算式。';
+    } catch (error) {
+      status.textContent = error.message?.startsWith('识别超时') ? error.message : '手写识别暂不可用。请联网重试，也可以键入算式。';
     } finally {
       busy = false;
       read.textContent = '识别手写';
@@ -378,7 +392,7 @@ const converterHTML = `
     <button class="btn btn--primary" type="submit">转换并保存</button>
   </form>`;
 
-export function openStudyTool(openSheet, kind, recognize) {
+export function openStudyTool(openSheet, kind, recognize, warmOCR) {
   const isCalc = kind === 'calculator';
   openSheet({
     title: isCalc ? '计算器' : '文档转换',
@@ -395,7 +409,7 @@ export function openStudyTool(openSheet, kind, recognize) {
       else if (key === '⌫') input.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
       else if (input.value.length - (end - start) + key.length <= input.maxLength) input.setRangeText(key, start, end, 'end');
     });
-    enableHandwriting(form, recognize);
+    enableHandwriting(form, recognize, warmOCR);
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
     });

@@ -3,6 +3,7 @@ export function bindMusicDock() {
   const panel = document.querySelector('#musicPanel');
   const frame = document.querySelector('#musicFrame');
   const minimize = document.querySelector('#musicMinimize');
+  const scroll = document.querySelector('#musicScroll');
   const viewport = window.visualViewport;
   let position, drag, suppressClick = false;
 
@@ -55,6 +56,18 @@ export function bindMusicDock() {
     setOpen(panel.classList.contains('is-minimized'));
   });
   minimize.addEventListener('click', () => setOpen(false));
+  panel.querySelector('.music-scroll-tools').addEventListener('click', event => {
+    const direction = event.target.closest('[data-music-scroll]')?.dataset.musicScroll;
+    if (!direction) return;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (direction === 'song') {
+      // CHIMERA lays the voice illustration before the song block on narrow screens.
+      scroll.scrollTo({ top: Math.max(200, Math.round(frame.clientWidth * 1.35)), behavior });
+      return;
+    }
+    scroll.scrollBy({ top: Math.round(scroll.clientHeight * 0.7) * (direction === 'up' ? -1 : 1), behavior });
+  });
+
   panel.addEventListener('keydown', event => {
     if (event.key === 'Escape') setOpen(false);
   });

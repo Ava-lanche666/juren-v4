@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="./assets/plum.css?v=34">
   <link rel="stylesheet" href="./assets/fracture.css?v=46">
   <link rel="stylesheet" href="./assets/levels.css?v=48">
-  <link rel="stylesheet" href="./assets/study-tools.css?v=53">
+  <link rel="stylesheet" href="./assets/study-tools.css?v=54">
 </head>
 <body>
   <div class="plum-snow" aria-hidden="true"></div>
@@ -300,8 +300,16 @@
         <h2 id="musicTitle">CHIMERA 音乐</h2>
         <button id="musicMinimize" class="btn btn--soft" type="button">收起 · 继续播放</button>
       </header>
-      <p>在 Tune 里选《送别》《小星星》等曲目，再点 Sing。</p>
-      <iframe id="musicFrame" title="CHIMERA 人声合成器" allow="autoplay" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-downloads"></iframe>
+      <p>在 Tune 里选择曲目，再点 Sing 播放。</p>
+      <div class="music-scroll-tools" role="group" aria-label="播放器滚动">
+        <button class="btn btn--primary" type="button" data-music-scroll="song">前往选曲</button>
+        <button class="btn btn--soft" type="button" data-music-scroll="up" aria-label="播放器向上滚动">↑ 上滑</button>
+        <button class="btn btn--soft" type="button" data-music-scroll="down" aria-label="播放器向下滚动">↓ 下滑</button>
+      </div>
+      <div id="musicScroll" class="music-scroll" tabindex="0" aria-label="CHIMERA 内容">
+        <iframe id="musicFrame" title="CHIMERA 人声合成器" allow="autoplay" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-downloads"></iframe>
+        <div class="music-scroll-gutter" aria-hidden="true"></div>
+      </div>
     </section>
   </div>
 
@@ -335,6 +343,6 @@
     <div class="noscript">聚仁需要启用 JavaScript 才能运行。你的数据不会被上传。</div>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=53"></script>
+  <script type="module" src="./js/app.js?v=54"></script>
 </body>
 </html>
