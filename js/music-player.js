@@ -1,4 +1,6 @@
-const tracks = [
+import { bindCustomMusic } from './music-custom.js?v=60';
+
+const builtInTracks = [
   { file: 'farewell-complete', title: '送别', origin: '中文演唱 · 全段', vocal: true },
   { file: 'twinkle-vocal', title: '小星星', origin: '英文演唱', vocal: true },
   { file: 'mary-vocal', title: '玛丽有只小羊羔', origin: '英文演唱', vocal: true },
@@ -8,13 +10,14 @@ const tracks = [
   { file: 'sakura', title: '樱花', origin: '哼唱版' },
   { file: 'daisy', title: '雏菊铃', origin: '哼唱版' },
 ];
-const trackURL = track => new URL('../assets/music/' + track.file + '.mp3', import.meta.url).href;
+const trackURL = track => track.url || new URL('../assets/music/' + track.file + '.mp3', import.meta.url).href;
 const timeLabel = seconds => {
   const n = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
   return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
 };
 
 export function bindMusicPlayer(root) {
+  const tracks = [...builtInTracks];
   root.innerHTML = `
     <div class="music-now">
       <div class="music-cover" aria-hidden="true"><span>♪</span></div>
@@ -36,7 +39,29 @@ export function bindMusicPlayer(root) {
       <label><input type="checkbox" data-loop> 单曲循环</label>
       <label data-volume-label>音量 <input aria-label="音量" data-volume type="range" min="0" max="100" value="75"></label>
     </div>
-    <p class="music-status" role="status">点击「播放」试听选中的曲目。</p>
+    <p class="music-status" data-music-status role="status">点击「播放」试听选中的曲目。</p>
+    <details class="music-custom">
+      <summary>自定义歌曲 · 搜索曲谱或导入</summary>
+      <form data-score-search>
+        <label for="${root.id}-score-query">歌名或作曲家</label>
+        <div class="music-custom-actions">
+          <input id="${root.id}-score-query" name="song" type="search" placeholder="例如：致爱丽丝" maxlength="80" required>
+          <button class="btn btn--primary" type="submit">搜索曲谱</button>
+        </div>
+      </form>
+      <div class="music-custom-actions">
+        <button class="btn btn--soft" type="button" data-score-pick>导入 MIDI</button>
+        <button class="btn btn--ghost" type="button" data-score-cancel hidden>取消</button>
+        <input type="file" data-score-file accept=".mid,.midi,audio/midi" hidden>
+      </div>
+      <p class="music-source">搜索维基共享资源。曲谱有可用英文歌词时尝试演唱，其余音符按旋律哼唱。</p>
+      <p class="music-status" role="status" data-score-status></p>
+      <ul class="music-list music-score-results" data-score-results aria-label="曲谱搜索结果"></ul>
+    </details>
+    <div data-custom-library hidden>
+      <h3 class="music-list-title">本次自定义曲目</h3>
+      <ul class="music-list" data-custom-tracks aria-label="自定义曲目"></ul>
+    </div>
     <h3 class="music-list-title">内置曲库</h3>
     <ul class="music-list" aria-label="选择曲目">
       ${tracks.map((track, index) => `<li><button type="button" data-track="${index}" aria-pressed="false"><span><b>${track.title}</b><small>${track.origin}</small></span><span aria-hidden="true">♪</span></button></li>`).join('')}
@@ -44,7 +69,7 @@ export function bindMusicPlayer(root) {
     <p class="music-source">曲库包含 CHIMERA 合成演唱和哼唱。<a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noopener noreferrer">合成引擎来源</a></p>`;
   const get = selector => root.querySelector(selector);
   const audio = get('audio'), play = get('[data-play]'), seek = get('[data-seek]');
-  const status = get('[role=status]'), volume = get('[data-volume]');
+  const status = get('[data-music-status]'), volume = get('[data-volume]');
   const choices = [...root.querySelectorAll('[data-track]')];
   let index = 0, playRequest = 0;
   // Some iOS browsers only permit system volume changes.
@@ -71,7 +96,7 @@ export function bindMusicPlayer(root) {
     choices.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
     updateTime();
     if ('mediaSession' in navigator && typeof MediaMetadata === 'function') {
-      navigator.mediaSession.metadata = new MediaMetadata({title:track.title, artist:'聚仁音乐室', album:track.vocal ? '经典曲目 · 合成演唱' : '经典曲目 · 合成哼唱'});
+      navigator.mediaSession.metadata = new MediaMetadata({title:track.title, artist:'聚仁音乐室', album:track.origin});
     }
   }
   async function start() {
@@ -79,7 +104,9 @@ export function bindMusicPlayer(root) {
     status.textContent = '正在加载《' + tracks[index].title + '》…';
     try { await audio.play(); }
     catch {
-      if (request === playRequest) status.textContent = '播放失败，请检查连接后再点「播放」。';
+      if (request === playRequest) status.textContent = tracks[index].url
+        ? '已合成，请点「播放」开始试听。'
+        : '播放失败，请检查连接后再点「播放」。';
     }
   }
   function change(next, autoplay) {
@@ -101,11 +128,42 @@ export function bindMusicPlayer(root) {
   get('[data-stop]').addEventListener('click', stop);
   get('[data-prev]').addEventListener('click', () => change(index-1, !audio.paused));
   get('[data-next]').addEventListener('click', () => change(index+1, !audio.paused));
-  choices.forEach((button, i) => button.addEventListener('click', () => {
-    if (i === index && !audio.paused) return;
-    if (i === index) start();
-    else change(i, true);
-  }));
+  function bindChoice(button, i) {
+    button.addEventListener('click', () => {
+      if (i === index && !audio.paused) return;
+      if (i === index) start();
+      else change(i, true);
+    });
+  }
+  choices.forEach(bindChoice);
+  bindCustomMusic(root, track => {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    const label = document.createElement('span');
+    const name = document.createElement('b');
+    const kind = document.createElement('small');
+    name.textContent = track.title;
+    kind.textContent = track.origin;
+    label.append(name, kind);
+    button.append(label);
+    button.type = 'button';
+    li.append(button);
+    if (track.source) {
+      const link = document.createElement('a');
+      link.href = track.source;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = '曲谱来源';
+      li.append(link);
+    }
+    get('[data-custom-tracks]').prepend(li);
+    get('[data-custom-library]').hidden = false;
+    const next = tracks.length;
+    tracks.push(track);
+    choices.push(button);
+    bindChoice(button, next);
+    change(next, true);
+  });
   seek.addEventListener('input', () => { if (!seek.disabled) audio.currentTime = Number(seek.value); });
   get('[data-loop]').addEventListener('change', event => { audio.loop = event.target.checked; });
   for (const event of ['timeupdate','durationchange','loadedmetadata','emptied']) audio.addEventListener(event, updateTime);

@@ -1,0 +1,122 @@
+import { Midi, parseMidi, HumanVoice, BODY_FEMALE, midiToHz, planSong, letterToSound, syllabifySegments } from './vendor/chimera-midi.js?v=60';
+
+const rate = 24000;
+const maxSeconds = 360;
+
+function melodyFrom(bytes) {
+  const view = new DataView(bytes);
+  if (view.byteLength < 14 || view.getUint32(0) !== 0x4d546864 || view.getUint16(8) > 1 || view.getUint16(12) >= 0x8000) {
+    throw Error('请选择标准 MIDI 文件（格式 0 或 1）。');
+  }
+  const midi = new Midi(bytes);
+  const { tracks } = parseMidi(new Uint8Array(bytes));
+  const lyrics = new Map();
+  for (const track of tracks) {
+    let tick = 0;
+    for (const event of track) {
+      tick += event.deltaTime;
+      if (event.type !== 'lyrics') continue;
+      const word = event.text.replace(/^[/\\]+|[-_]+$/g, '').trim();
+      const syllables = /^[a-z']{1,40}$/i.test(word) ? syllabifySegments(letterToSound(word)) : [];
+      if (syllables.length === 1) lyrics.set(tick, { ...syllables[0], text:word });
+    }
+  }
+  const candidates = midi.tracks.filter(track => !track.instrument.percussion && track.notes.length >= 3).map(track => {
+    const lyricMatches = track.notes.filter(note => lyrics.get(note.ticks)).length;
+    const lead = /melody|lead|vocal|voice|sing/i.test(track.name) || [52, 53, 54].includes(track.instrument.number);
+    const averagePitch = track.notes.reduce((sum, note) => sum + note.midi, 0) / track.notes.length;
+    return { track, rank: (lead ? 60 : 0) + (lyricMatches / track.notes.length) * 35 + averagePitch + Math.min(track.notes.length / 10, 10) };
+  });
+  candidates.sort((a, b) => b.rank - a.rank);
+  if (!candidates.length) throw Error('曲谱里没有足够的旋律音符。');
+
+  // For chords, sing the highest voice on each beat and finish it before the next attack.
+  const attacks = new Map();
+  for (const note of candidates[0].track.notes) {
+    if (note.duration < .045) continue;
+    if (note.midi > (attacks.get(note.ticks)?.midi ?? -1)) attacks.set(note.ticks, note);
+  }
+  const notes = [...attacks.values()].sort((a, b) => a.time - b.time);
+  if (notes.length < 3) throw Error('曲谱里没有足够的可演唱音符。');
+  const first = notes[0].time;
+  const last = notes.at(-1);
+  const duration = last.time + last.duration - first;
+  if (!Number.isFinite(duration) || duration <= 0 || duration > maxSeconds || notes.length > 2600) throw Error('请选择 6 分钟、2600 个旋律音符以内的曲谱。');
+  const mean = notes.reduce((sum, note) => sum + note.midi, 0) / notes.length;
+  const shift = mean > 77 ? -12 : mean < 55 ? 12 : 0;
+  let hasLyrics = false;
+  const melody = notes.map((note, i) => {
+    const next = notes[i + 1];
+    const span = Math.min(note.duration, (next?.time ?? Infinity) - note.time);
+    const syl = lyrics.get(note.ticks);
+    if (syl) hasLyrics = true;
+    return {
+      time: note.time - first,
+      midi: Math.max(42, Math.min(88, note.midi + shift)),
+      beats: span,
+      gap: next ? next.time - note.time - span : Infinity,
+      syl: { ...(syl || {text:'啦', onset:[], nucleus:{ipa:'a'}, coda:[]}), wordEnd:true },
+    };
+  });
+  return { melody, duration, hasLyrics };
+}
+
+function wave(samples) {
+  let peak = 0;
+  for (const value of samples) {
+    if (!Number.isFinite(value)) throw Error('这份曲谱合成失败，请尝试另一个版本。');
+    peak = Math.max(peak, Math.abs(value));
+  }
+  if (peak < .005) throw Error('没有合成出可听的旋律，请尝试另一个曲谱。');
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const data = new DataView(buffer);
+  for (const [offset, name] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']]) {
+    for (let i = 0; i < 4; i++) data.setUint8(offset + i, name.charCodeAt(i));
+  }
+  for (const [offset, number] of [[4, buffer.byteLength - 8],[16, 16],[24, rate],[28, rate * 2],[40, samples.length * 2]]) data.setUint32(offset, number, true);
+  for (const [offset, number] of [[20,1],[22,1],[32,2],[34,16]]) data.setUint16(offset, number, true);
+  const scale = 26000 / peak;
+  for (let i = 0; i < samples.length; i++) data.setInt16(44 + i * 2, samples[i] * scale, true);
+  return buffer;
+}
+
+function render(bytes, progress) {
+  const { melody, duration, hasLyrics } = melodyFrom(bytes);
+  // Preserve the engine's 96 kHz simulation rate while exporting compact 24 kHz audio.
+  const voice = new HumanVoice({ fsOut:rate, body:BODY_FEMALE, oversample:4 });
+  voice.setSource({ f0:midiToHz(melody[0].midi), voiced:true, pressure:9, tension:.55 });
+  let phrase = [];
+  const gestures = [];
+  for (const note of melody) {
+    phrase.push(note);
+    if (note.gap < .12 && phrase.length < 12) {
+      note.beats += note.gap;
+      continue;
+    }
+    note.syl.phraseEnd = true;
+    gestures.push(...planSong(phrase, { body:'female', bpm:60, t0:.3 + phrase[0].time, vibrato:22 }).gestures);
+    phrase = [];
+  }
+  gestures.sort((a, b) => a.t0 - a.rampIn - (b.t0 - b.rampIn));
+  let nextGesture = 0;
+  const samples = new Float32Array(Math.ceil(rate * (duration + .7)));
+  const block = 256;
+  for (let i = 0; i < samples.length; i += block) {
+    const start = nextGesture;
+    const horizon = (i + block * 2) / rate;
+    while (nextGesture < gestures.length && gestures[nextGesture].t0 - gestures[nextGesture].rampIn <= horizon) nextGesture++;
+    if (start < nextGesture) voice.schedule(gestures.slice(start, nextGesture));
+    voice.render(samples, i, Math.min(block, samples.length - i));
+    if (i % (block * 64) === 0) progress(i / samples.length);
+  }
+  return { buffer:wave(samples), hasLyrics };
+}
+
+self.onmessage = ({data}) => {
+  try {
+    const result = render(data, progress => self.postMessage({ progress }));
+    self.postMessage(result, [result.buffer]);
+  } catch (error) {
+    self.postMessage({ error:error.message || '这份曲谱无法合成。' });
+  }
+};

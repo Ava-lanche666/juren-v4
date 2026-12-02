@@ -181,3 +181,33 @@ html:has(#sheet[open] .calc-ink:not([hidden])) { overscroll-behavior:none; }
 .music-source,.music-source a { color:var(--ink-2); font-size:13px; }
 .music-source { margin:10px 0 4px; }
 .music-page-main { max-width:540px; margin:0 auto; padding:20px 14px; }
+
+/* Hide floating music controls while the native picker is launched from a sheet. */
+body:has(#sheet[open]) :is(.music-disc,.music-panel) { visibility:hidden; pointer-events:none; }
+.study-file,.music-custom-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.study-file .btn,.music-custom-actions .btn { min-height:44px; }
+.study-file span { color:var(--ink-2); overflow-wrap:anywhere; }
+.music-custom {
+  margin:12px 0;
+  padding:10px;
+  border:1px solid var(--glass-edge,var(--line));
+  border-radius:var(--r-md);
+  background:var(--glass-soft,var(--surface));
+}
+.music-custom summary { cursor:pointer; padding:4px 0; font-weight:600; }
+.music-custom form { margin:8px 0; }
+.music-custom label { display:block; margin-block-end:5px; }
+.music-custom input[type="search"] {
+  flex:1 1 152px;
+  min-width:0;
+  min-height:44px;
+  font:inherit;
+  font-size:max(16px,calc(16px * var(--user-font-scale,1)));
+  color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--r-sm);
+  padding:6px 10px;
+}
+.music-custom [hidden] { display:none; }
+.music-list li > a { display:inline-block; margin:4px 8px; font-size:14px; color:var(--ink-2); }

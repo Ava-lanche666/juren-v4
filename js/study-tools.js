@@ -412,7 +412,11 @@ function enableHandwriting(form, recognize, warmOCR) {
 
 const converterHTML = `
   <form class="study-form" id="studyConvert">
-    <label class="field"><span>选择文件（可选，最大 10 MB）</span><input name="source" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx"></label>
+    <div class="study-file">
+      <button class="btn btn--soft" data-pick-document type="button">添加文件</button>
+      <span data-document-file>TXT、MD、HTML、DOCX · 最大 10 MB</span>
+      <input name="source" type="file" accept=".txt,.md,.markdown,.html,.htm,.docx" hidden>
+    </div>
     <label class="field"><span>正文预览（可编辑或直接粘贴）</span><textarea name="text" rows="7" placeholder="选择文件后在这里检查正文"></textarea></label>
     <label class="field"><span>输出格式</span><select name="format"><option value="docx">Word 文档（DOCX）</option><option value="pdf">PDF（通过系统打印保存）</option><option value="txt">纯文本（TXT）</option><option value="md">Markdown（MD）</option><option value="html">网页（HTML）</option></select></label>
     <p class="study-help">文件在本机处理。转换保留正文与换行，图片、表格布局及 Word 样式不保留。Markdown 源码按原文导出。</p>
@@ -450,11 +454,15 @@ export function openStudyTool(openSheet, kind, recognize, warmOCR) {
   }
   const form = document.querySelector('#studyConvert'), { source, text, format } = form.elements;
   const status = form.querySelector('[role=status]'), button = form.querySelector('button[type=submit]');
+  const fileLabel = form.querySelector('[data-document-file]');
+  form.querySelector('[data-pick-document]').addEventListener('click', () => source.click());
   let filename = '聚仁文档', selection = 0;
   source.addEventListener('change', async () => {
     const job = ++selection;
     const file = source.files[0];
     if (!file) { button.disabled = false; text.readOnly = false; status.textContent = ''; return; }
+    fileLabel.textContent = file.name;
+    source.value = '';
     button.disabled = true;
     text.readOnly = true;
     status.textContent = '正在读取文件…';

@@ -1,4 +1,4 @@
-import { bindMusicPlayer } from './music-player.js?v=59';
+import { bindMusicPlayer } from './music-player.js?v=60';
 
 export function bindMusicDock() {
   const disc = document.querySelector('#musicDisc');
@@ -31,7 +31,7 @@ export function bindMusicDock() {
   }
 
   disc.addEventListener('pointerdown', event => {
-    if (drag || event.button !== 0) return;
+    if (drag || event.button !== 0 || document.querySelector('#sheet')?.open) return;
     const rect = disc.getBoundingClientRect();
     drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: rect.left, y: rect.top, moved: false };
     suppressClick = false;
@@ -52,6 +52,7 @@ export function bindMusicDock() {
     });
   }
   disc.addEventListener('click', event => {
+    if (document.querySelector('#sheet')?.open) return;
     if (suppressClick && event.detail) { suppressClick = false; return; }
     setOpen(panel.classList.contains('is-minimized'));
   });
