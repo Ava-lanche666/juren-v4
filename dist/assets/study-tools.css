@@ -1,0 +1,58 @@
+/* 低角度反光集中在边缘，表单和阅读区由原主题提供底色。 */
+:root[data-theme] {
+  --liquid-rim: color-mix(in srgb, var(--glass-inner) 78%, transparent);
+  --liquid-tint: rgba(var(--glass-accent), .13);
+  --liquid-light: rgba(255,255,255,.42);
+}
+:root:is([data-theme="night"],[data-theme="graphite"]) { --liquid-light: rgba(220,238,255,.14); }
+
+:root[data-theme] :is(.topbar,.bottom-nav) {
+  background: radial-gradient(ellipse at 15% 0, var(--liquid-light), transparent 55%),
+    linear-gradient(160deg, transparent 46%, var(--liquid-tint)), var(--glass-dock);
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 1px var(--liquid-rim), inset 0 -1px 2px var(--liquid-tint), var(--glass-shadow);
+}
+:root[data-theme] .bottom-nav .bottom-item.is-active {
+  border-radius: 999px;
+  background: linear-gradient(145deg, var(--liquid-rim), var(--liquid-tint));
+  box-shadow: inset 0 1px 1px var(--liquid-rim), 0 4px 14px var(--liquid-tint);
+}
+:root[data-theme] .timeline-page :is(.metric-card,.motivation-quote,.study-launcher) {
+  background: radial-gradient(ellipse at 10% 0, var(--liquid-light), transparent 52%),
+    linear-gradient(150deg, transparent 62%, var(--liquid-tint)), var(--glass-surface);
+  box-shadow: inset 0 1px 1px var(--liquid-rim), inset 0 -1px 2px var(--liquid-tint), var(--glass-shadow);
+}
+
+:root[data-glass-fracture="hairline"] { --edge-glint: .12; }
+:root[data-glass-fracture="ice"] { --edge-glint: .22; }
+:root[data-glass-fracture="crystal"] { --edge-glint: .34; }
+/* 右上角开片逐渐淡出，两侧极窄的高光模拟玻璃切口。 */
+:root[data-glass-fracture]:not([data-glass-fracture="off"]) .timeline-page :is(.next-card,.motivation-quote) > .fracture-skin,
+:root[data-glass-fracture]:not([data-glass-fracture="off"]) .timeline-page .metric-card::after {
+  background: var(--fracture-image) right top / 100% 100% no-repeat,
+    radial-gradient(ellipse at 97% 4%, rgba(255,255,255,var(--edge-glint)), transparent 42%),
+    conic-gradient(from 195deg at 100% 0, rgba(131,202,244,var(--edge-glint)), transparent 22deg, rgba(246,177,210,var(--edge-glint)) 36deg, transparent 55deg);
+  clip-path: inset(0 round var(--r-lg));
+  -webkit-mask-image: radial-gradient(ellipse 47% 118% at right top, black 18%, transparent 100%);
+  mask-image: radial-gradient(ellipse 47% 118% at right top, black 18%, transparent 100%);
+}
+:root[data-glass-fracture]:not([data-glass-fracture="off"]) .timeline-page .next-card > .fracture-skin {
+  background-image: var(--fracture-image), radial-gradient(ellipse at 97% 4%, rgba(255,255,255,var(--edge-glint)), transparent 42%),
+    conic-gradient(from 195deg at 100% 0, rgba(131,202,244,var(--edge-glint)), transparent 22deg, rgba(246,177,210,var(--edge-glint)) 36deg, transparent 55deg);
+}
+.study-launcher { margin: 0 0 16px; padding: 12px; border: 1px solid var(--glass-edge); border-radius: var(--r-lg); }
+.study-launcher h3 { margin: 0 0 8px; font-size: calc(14px * var(--user-font-scale)); }
+.study-launcher-buttons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.study-launcher button { justify-content: flex-start; min-height: 44px; white-space: normal; color: var(--ink); }
+.study-launcher button span { font: bold 17px var(--mono); }
+.study-form { display:grid; gap:12px; min-width:0; }
+.study-form :is(input,textarea,select,button) { min-width:0; font-size: max(16px,calc(14px * var(--user-font-scale))); }
+.study-result { display:block; padding:14px; min-height:50px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--surface-2); color:var(--ink); font: 600 calc(22px * var(--user-font-scale)) / 1.4 var(--mono); overflow-wrap:anywhere; }
+.study-keys { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.study-keys .btn { min-height:44px; padding:5px; justify-content:center; }
+.study-help,.study-status { margin:0; color:var(--ink-2); font-size:calc(13px * var(--user-font-scale)); line-height:1.55; }
+.study-status:empty { display:none; }
+@media(prefers-reduced-transparency:reduce) {
+  :root[data-theme] :is(.topbar,.bottom-nav,.timeline-page .metric-card,.timeline-page .motivation-quote,.timeline-page .study-launcher) { background:var(--surface); }
+  :root[data-glass-fracture] .timeline-page :is(.next-card,.motivation-quote) > .fracture-skin { --edge-glint: 0; }
+}

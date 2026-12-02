@@ -2,6 +2,7 @@
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
+import { openStudyTool } from './study-tools.js?v=51';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=45';
@@ -1135,6 +1136,14 @@ function timelineHTML() {
           <button class="btn btn--ghost" data-action="add-event" type="button">${icon('plus', 16)} 新日程</button>
         </div>
       </div>
+
+      <section class="study-launcher" aria-labelledby="studyLauncherTitle">
+        <h3 id="studyLauncherTitle">学习工具</h3>
+        <div class="study-launcher-buttons">
+          <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
+          <button class="btn btn--soft" type="button" data-action="study-converter">${icon('upload', 16)} 文档转换</button>
+        </div>
+      </section>
 
       <div class="hero-grid">
         ${nextCard}
@@ -3065,6 +3074,10 @@ async function handleAction(action, ds = {}, el = null) {
       break;
     case 'go-coach':
       navigate('coach');
+      break;
+    case 'study-calculator':
+    case 'study-converter':
+      openStudyTool(openSheet, action === 'study-calculator' ? 'calculator' : 'converter');
       break;
     case 'go-coach-photo':
       ui.wrongMode = true;
