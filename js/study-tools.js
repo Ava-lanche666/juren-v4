@@ -1,4 +1,4 @@
-import { recognizeStructuredInk } from './structured-ink.js?v=56';
+import { recognizeStructuredInk } from './structured-ink.js?v=58';
 
 const functions = {sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,ln:Math.log,log:Math.log10,exp:Math.exp,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};
 export function normalizeMath(expression) {

@@ -3,7 +3,7 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v57';
+const CACHE = 'juren-shell-v58';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,10 @@ const SHELL = [
   './assets/music/twinkle.mp3',
   './assets/music/sakura.mp3',
   './assets/music/daisy.mp3',
+  './assets/music/farewell-vocal.mp3',
+  './assets/music/twinkle-vocal.mp3',
+  './assets/music/mary-vocal.mp3',
+  './assets/music/bridge-vocal.mp3',
   './assets/juren.css',
   './assets/juren.css?v=47',
   './assets/warm.css',
@@ -46,12 +50,12 @@ const SHELL = [
   './assets/people-collective.webp',
   './assets/zhixu.css',
   './js/app.js',
-  './js/app.js?v=57',
+  './js/app.js?v=58',
   './js/levels.js',
-  './js/study-tools.js?v=56',
-  './js/structured-ink.js?v=56',
-  './js/music-dock.js?v=57',
-  './js/music-player.js?v=57',
+  './js/study-tools.js?v=58',
+  './js/structured-ink.js?v=58',
+  './js/music-dock.js?v=58',
+  './js/music-player.js?v=58',
   './assets/study-tools.css?v=57',
   './js/question-image.js',
   './js/question-image.js?v=55',

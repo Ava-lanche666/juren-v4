@@ -1,8 +1,12 @@
 const tracks = [
-  { file: 'farewell', title: '送别', origin: '经典学堂乐歌' },
-  { file: 'twinkle', title: '小星星', origin: '经典童谣' },
-  { file: 'sakura', title: '樱花', origin: '日本传统民谣' },
-  { file: 'daisy', title: '雏菊铃', origin: '经典英国歌曲' },
+  { file: 'farewell-vocal', title: '送别', origin: '中文演唱 · 节选', vocal: true },
+  { file: 'twinkle-vocal', title: '小星星', origin: '英文演唱', vocal: true },
+  { file: 'mary-vocal', title: '玛丽有只小羊羔', origin: '英文演唱', vocal: true },
+  { file: 'bridge-vocal', title: '伦敦桥', origin: '英文演唱', vocal: true },
+  { file: 'farewell', title: '送别', origin: '哼唱版' },
+  { file: 'twinkle', title: '小星星', origin: '哼唱版' },
+  { file: 'sakura', title: '樱花', origin: '哼唱版' },
+  { file: 'daisy', title: '雏菊铃', origin: '哼唱版' },
 ];
 const trackURL = track => new URL('../assets/music/' + track.file + '.mp3', import.meta.url).href;
 const timeLabel = seconds => {
@@ -37,7 +41,7 @@ export function bindMusicPlayer(root) {
     <ul class="music-list" aria-label="选择曲目">
       ${tracks.map((track, index) => `<li><button type="button" data-track="${index}" aria-pressed="false"><span><b>${track.title}</b><small>${track.origin}</small></span><span aria-hidden="true">♪</span></button></li>`).join('')}
     </ul>
-    <p class="music-source">曲库为 CHIMERA 合成哼唱版。<a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noopener noreferrer">合成引擎来源</a></p>`;
+    <p class="music-source">曲库包含 CHIMERA 合成演唱和哼唱。<a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noopener noreferrer">合成引擎来源</a></p>`;
   const get = selector => root.querySelector(selector);
   const audio = get('audio'), play = get('[data-play]'), seek = get('[data-seek]');
   const status = get('[role=status]'), volume = get('[data-volume]');
@@ -63,11 +67,11 @@ export function bindMusicPlayer(root) {
     const track = tracks[index];
     audio.src = trackURL(track);
     get('[data-now-title]').textContent = track.title;
-    get('[data-now-origin]').textContent = track.origin + ' · 合成哼唱';
+    get('[data-now-origin]').textContent = track.origin;
     choices.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
     updateTime();
     if ('mediaSession' in navigator && typeof MediaMetadata === 'function') {
-      navigator.mediaSession.metadata = new MediaMetadata({title:track.title, artist:'聚仁音乐室', album:'经典曲目 · 合成哼唱'});
+      navigator.mediaSession.metadata = new MediaMetadata({title:track.title, artist:'聚仁音乐室', album:track.vocal ? '经典曲目 · 合成演唱' : '经典曲目 · 合成哼唱'});
     }
   }
   async function start() {

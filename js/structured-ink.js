@@ -1,4 +1,4 @@
-// Small stroke templates for digits inside a radical and raised exponents.
+// Stroke templates for short arithmetic and digits inside a radical or exponent.
 // Ambiguous glyphs fall back to the calculator's regular recognition path.
 const digitPaths = [
   [[.55,0],[.16,.16],[0,.52],[.12,.85],[.46,1],[.85,.83],[1,.49],[.88,.15],[.55,0]],
@@ -33,9 +33,19 @@ function sample(path) {
   });
 }
 const templates = digitPaths.map((path,value) => path && ({value,points:sample(path)})).filter(Boolean);
-templates.push({value:2,points:sample([[.25,0],[.5,.17],[.65,.36],[.54,.53],[.2,.69],[0,.84],[1,1]])});
+templates.push(
+  {value:2,points:sample([[.25,0],[.5,.17],[.65,.36],[.54,.53],[.2,.69],[0,.84],[1,1]])},
+  {value:2,points:sample([[0,.06],[.52,0],[.71,.08],[.78,.29],[.74,.48],[.49,.71],[.2,.94],[.58,.98],[1,.99]])},
+  {value:3,points:sample([[.32,0],[.62,.05],[.82,.13],[.8,.22],[.52,.36],[0,.45],[.67,.41],[.9,.45],[1,.6],[.96,.73],[.7,.88],[.37,1],[.2,1],[.19,.92]])},
+);
 function digit(strokes) {
   const b = bounds(strokes);
+  if (strokes.length === 3) {
+    const signs = strokes.map(stroke => bounds([stroke])).sort((a,c) => a.top-c.top);
+    const [top,bar,bottom] = signs;
+    if (bar.width > Math.max(12,bar.height*3) && top.bottom < bar.top && bottom.top > bar.bottom &&
+        [top,bottom].every(dot => Math.max(dot.width,dot.height) < bar.width*.33 && dot.left >= bar.left && dot.right <= bar.right)) return '/';
+  }
   if (strokes.length === 2) {
     const [a,c] = strokes.map(stroke => bounds([stroke]));
     const horizontal = a.width > a.height*2 ? a : c;
@@ -43,11 +53,27 @@ function digit(strokes) {
     if (horizontal.width > horizontal.height*2 && vertical.height > vertical.width*2 &&
         horizontal.left < vertical.right && horizontal.right > vertical.left &&
         vertical.top < horizontal.bottom && vertical.bottom > horizontal.top) return '+';
+    const diagonal = strokes.map(stroke => {
+      const [ax,ay] = stroke[0], [bx,by] = stroke.at(-1);
+      const slope = (by-ay)/(bx-ax);
+      return Math.abs(slope) > .35 && Math.abs(slope) < 3 ? Math.sign(slope) : 0;
+    });
+    if (diagonal[0] * diagonal[1] === -1 && a.top < c.bottom && a.bottom > c.top) return '*';
     if (vertical.height > vertical.width*2 && horizontal.height > horizontal.width*.45 &&
         horizontal.left < vertical.left && horizontal.right >= vertical.left && horizontal.top <= vertical.top) return '4';
     return null;
   }
-  if (strokes.length !== 1 || strokes[0].length < 2 || b.height < 4) return null;
+  if (strokes.length !== 1 || strokes[0].length < 2) return null;
+  if (b.width >= 12 && b.width > b.height*3.5) return '-';
+  if (b.height < 4) return null;
+  const [[ax,ay],[bx,by]] = [strokes[0][0],strokes[0].at(-1)];
+  if (b.width > 10 && Math.abs(bx-ax) > b.width*.8 && Math.abs(by-ay) > b.height*.8 &&
+      b.height > b.width*.55 && b.height < b.width*2.5) {
+    const start = strokes[0][0], end = strokes[0].at(-1);
+    const length = Math.hypot(end[0]-start[0],end[1]-start[1]);
+    const drift = Math.max(...strokes[0].map(([x,y]) => Math.abs((end[0]-start[0])*(y-start[1])-(end[1]-start[1])*(x-start[0]))/length));
+    if (drift < length*.08 && (bx-ax)*(by-ay) < 0) return '/';
+  }
   if (b.width < b.height*.25) return '1';
   const stroke = sample(strokes[0]);
   const distances = new Map();
@@ -99,5 +125,6 @@ export function recognizeStructuredInk(strokes) {
     if (raised.length && !/^\d+$/.test(exponent ?? '')) continue;
     return exponent ? `(sqrt(${base}))^${exponent}` : `sqrt(${base})`;
   }
-  return null;
+  const row = readRow(strokes);
+  return row && /^-?\d+(?:[+*/-]-?\d+)*$/.test(row) ? row : null;
 }
