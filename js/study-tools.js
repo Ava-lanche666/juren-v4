@@ -271,7 +271,7 @@ const calculatorHTML = `
         <textarea id="calc-expression" name="expression" rows="1" maxlength="600" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="例如 2x+3=7 或 sin(π/6)"></textarea>
         <button class="calc-formula" type="button" data-calc-formula hidden><span></span><small>编辑</small></button>
       </div>
-      <output class="study-result" aria-live="polite">待计算</output>
+      <div class="calc-result-row"><output class="study-result" aria-live="polite">待计算</output><button class="btn btn--primary calc-screen-solve" type="submit">计算</button></div>
     </div>
     <div class="calc-mode-bar">
       <div class="segmented" role="group" aria-label="计算器输入方式">
@@ -576,16 +576,19 @@ export function openStudyTool(openSheet, kind) {
       input.focus();
     });
     input.addEventListener('blur', presentDraft);
+    form.addEventListener('pointerdown', event => {
+      if (event.target.closest('[data-key]') && document.activeElement === input) event.preventDefault();
+    });
     form.addEventListener('click', event => {
       const item = event.target.closest('[data-key]')?.dataset.key;
       if (!item) return;
       const key = item === 'newline' ? '\n' : item;
-      const start = input.selectionStart, end = input.selectionEnd;
-      if (key === '清空') { input.value = ''; }
+      const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+      if (key === '清空') { input.value = ''; input.setSelectionRange(0,0); }
       else if (key === '⌫') input.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
       else if (input.value.length - (end - start) + key.length <= input.maxLength) input.setRangeText(key, start, end, 'end');
       input.dispatchEvent(new Event('input', {bubbles:true}));
-      presentDraft();
+      if (document.activeElement !== input) presentDraft();
     });
     input.addEventListener('input', () => { if (input.hidden) presentDraft(); });
     const canSubmit = enableHandwriting(form,presentDraft);

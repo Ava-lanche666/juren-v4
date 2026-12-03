@@ -11,7 +11,7 @@ async function commonsScores(terms, signal) {
   const api = new URL('https://commons.wikimedia.org/w/api.php');
   api.search = new URLSearchParams({
     action:'query', format:'json', formatversion:'2', origin:'*',
-    generator:'search', gsrnamespace:'6', gsrlimit:'18',
+    generator:'search', gsrnamespace:'6', gsrlimit:'30',
     gsrsearch:terms + ' filetype:audio intitle:/\\.midi?$/i',
     prop:'imageinfo', iiprop:'url|mime|size',
   }).toString();
@@ -33,7 +33,7 @@ async function commonsScores(terms, signal) {
 async function archiveScores(terms, signal) {
   const api = new URL('https://archive.org/advancedsearch.php');
   api.search = new URLSearchParams([
-    ['q','format:MIDI AND "' + terms + '"'], ['output','json'], ['rows','8'],
+    ['q','format:MIDI AND "' + terms + '"'], ['output','json'], ['rows','16'],
     ['fl[]','identifier'], ['fl[]','title'],
   ]).toString();
   const options = {signal, credentials:'omit'};
@@ -46,7 +46,7 @@ async function archiveScores(terms, signal) {
   const matches = await Promise.allSettled(data.response.docs
     .filter(item => /^[\w.-]+$/.test(item.identifier) && typeof item.title === 'string')
     .sort((a,b) => rank(b.title)-rank(a.title))
-    .slice(0,5).map(async item => {
+    .slice(0,8).map(async item => {
       const response = await fetch('https://archive.org/metadata/' + item.identifier, options);
       if (!response.ok) return [];
       const { files = [] } = await response.json();
@@ -81,29 +81,44 @@ function billboardScores(terms) {
 }
 
 export async function searchScores(query, signal, update = () => {}) {
-  const terms = (searchAliases.get(query) || query).replace(/[^\p{L}\p{N}\s'-]/gu, ' ').trim();
+  const terms = (searchAliases.get(query.normalize('NFKC').trim()) || query.normalize('NFKC')).replace(/[^\p{L}\p{N}\s'-]/gu, ' ').trim();
   if (!terms) return [];
   const featured = billboardScores(terms);
   const collected = new Set();
   function emit(scores) {
-    const added = scores.filter(score=>!collected.has(score.url));
-    added.forEach(score=>collected.add(score.url));
+    const added = scores.filter(score=>{ if (collected.has(score.url)) return false; collected.add(score.url); return true; });
     if (!signal.aborted && added.length) update(added);
     return added;
   }
   emit(featured);
-  const timed = AbortSignal.timeout(8000);
-  const shortSignal = AbortSignal.any ? AbortSignal.any([signal,timed]) : timed;
-  const sources = await Promise.allSettled([commonsScores(terms,shortSignal).then(emit),archiveScores(terms,shortSignal).then(emit)]);
-  if (!featured.length && sources.every(source=>source.status === 'rejected')) throw Error('曲谱来源暂时无法连接，可以导入本地 MIDI。');
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, {once:true});
+  if (signal.aborted) abort();
+  const timer = setTimeout(abort, 8000);
+  const shortSignal = controller.signal;
+  const original = query.normalize('NFKC').trim().replace(/[^\p{L}\p{N}\s'-]/gu,' ').trim();
+  const variants = [...new Set([terms, original])].filter(Boolean);
+  // Local results appear immediately; phonetic expansion must not delay other providers.
+  const phonetic = /\p{Script=Han}/u.test(original) ? import('./vendor/pinyin.mjs').then(({pinyin}) => {
+    const value = pinyin(original,{toneType:'none',type:'array',v:true}).join(' ').trim();
+    return value && !variants.includes(value) && !shortSignal.aborted ? commonsScores(value,shortSignal).then(emit) : [];
+  }).catch(() => []) : Promise.resolve([]);
+  const sources = await Promise.allSettled([...variants.flatMap(term => [commonsScores(term,shortSignal).then(emit),archiveScores(term,shortSignal).then(emit)]), phonetic]).finally(() => { clearTimeout(timer); signal.removeEventListener('abort',abort); });
+  if (!featured.length && !collected.size && sources.slice(0,variants.length*2).every(source=>source.status === 'rejected')) throw Error('曲谱来源暂时无法连接，可以导入本地 MIDI。');
   return [...featured,...sources.flatMap(source=>source.status === 'fulfilled' ? source.value : [])];
 }
 
 function synthesize(bytes, settings, signal, progress) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./music-render-worker.js?v=62', import.meta.url), { type:'module' });
+    const worker = new Worker(new URL('./music-render-worker.js?v=71', import.meta.url), { type:'module' });
     const cancel = () => finish(reject, new DOMException('Canceled', 'AbortError'));
+    let settled = false;
+    const timeout = setTimeout(() => finish(reject, Error('合成超时，请尝试较短曲谱或快速哼唱。')), 120000);
     function finish(settle, data) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
       signal.removeEventListener('abort', cancel);
       worker.terminate();
       settle(data);
@@ -113,7 +128,7 @@ function synthesize(bytes, settings, signal, progress) {
     worker.onmessage = ({ data }) => {
       if (data.error) finish(reject, Error(data.error));
       else if (data.buffer) finish(resolve, data);
-      else progress(data.progress);
+      else if (Number.isFinite(data.progress)) progress(data.progress);
     };
     worker.onerror = () => finish(reject, Error('合成引擎加载失败，请刷新后再试。'));
     worker.postMessage({bytes, ...settings}, [bytes]);
@@ -154,7 +169,7 @@ export function bindCustomMusic(root, addTrack) {
   }
 
   function makeTrack(title, read, source) {
-    const settings = {nasal:root.querySelector('[data-nasal]').checked, mode:voice.value, words:words.value.trim()};
+    const settings = {nasal:root.querySelector('[data-nasal]').checked, mode:voice.value, words:words.value.trim(), preview:!!root.querySelector('[data-preview]')?.checked};
     if (settings.mode === 'custom' && !settings.words) {
       status.textContent = '请先填写歌词，再点「合成播放」。';
       words.focus();
@@ -173,11 +188,11 @@ export function bindCustomMusic(root, addTrack) {
       if (signal.aborted) return;
       addTrack({
         id:crypto.randomUUID(), title, source,
-        origin:(hasLyrics ? (excerpt ? '歌词演唱 · 片段' : '歌词演唱') : '快速哼唱') + (settings.nasal ? ' · 轻鼻音' : ''),
+        origin:(hasLyrics ? (excerpt ? '歌词演唱 · 片段' : '歌词演唱') : '快速哼唱') + (settings.preview ? ' · 15秒试听' : '') + (settings.nasal ? ' · 轻鼻音' : ''),
         blob: new Blob([buffer], { type:'audio/wav' }),
       });
-      status.textContent = lyricCount ? '已唱出 '+lyricCount+' 个歌词音节，加入播放器。'
-        : hasLyrics ? '已用 MIDI 歌词合成并加入播放器。' : '曲谱以快速哼唱方式加入播放器。';
+      status.textContent = settings.preview ? '已生成试听片段；取消勾选试听即可合成完整曲目。' : lyricCount ? '已唱出 '+lyricCount+' 个歌词音节，加入播放器。'
+        : hasLyrics ? '已用 MIDI 歌词合成并加入播放器。' : '曲谱没有可用歌词，已生成哼唱；可切换「自己填歌词」重新合成。';
     });
   }
 

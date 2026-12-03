@@ -359,3 +359,14 @@ body:has(#sheet[open]) :is(.music-disc,.music-panel) { visibility:hidden; pointe
   border-color:var(--ui-primary,#92435e); font-weight:700;
 }
 .calc-ink.is-erasing canvas { border-color:var(--ui-primary,#92435e); outline:2px solid var(--ui-primary,#92435e); outline-offset:-2px; cursor:cell; }
+
+@media (max-height:650px) and (max-width:760px) {
+  .calc-workspace .study-keys { gap:4px; }
+  .calc-workspace .study-keys .btn { min-height:40px; }
+  .calc-screen .study-result { max-height:22dvh; overflow:auto; }
+  .calc-ink canvas { height:clamp(100px,25dvh,200px); }
+}
+
+.calc-result-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:stretch; }
+.calc-result-row .study-result { min-width:0; }
+.calc-screen-solve { min-height:44px; padding-inline:12px; }

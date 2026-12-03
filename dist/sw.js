@@ -3,7 +3,7 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v70';
+const CACHE = 'juren-shell-v71';
 const SHELL = [
   './assets/coach-avatar.webp',
   './assets/fracture.css?v=46',
@@ -16,7 +16,7 @@ const SHELL = [
   './assets/plum.css?v=34',
   './assets/premium.css?v=36',
   './assets/question-photo.css?v=25',
-  './assets/study-tools.css?v=69',
+  './assets/study-tools.css?v=71',
   './assets/themes.css?v=25',
   './assets/warm.css?v=25',
   './assets/week-agenda.css?v=64',
@@ -28,7 +28,7 @@ const SHELL = [
   './icons/icon-maskable-512.png',
   './index.html',
   './js/ai.js?v=69',
-  './js/app.js?v=69',
+  './js/app.js?v=71',
   './js/archive-reader.js?v=66',
   './js/archive-ui.js?v=66',
   './js/archive-worker.js?v=66',
@@ -49,17 +49,20 @@ const SHELL = [
   './js/local-math.js?v=69',
   './js/math-engine.js?v=69',
   './js/math-worker.js?v=69',
-  './js/music-custom.js?v=62',
-  './js/music-dock.js?v=62',
+  './js/music-custom.js?v=71',
+  './js/music-dock.js?v=71',
   './js/music-index.js?v=61',
   './js/music-library.js?v=61',
-  './js/music-player.js?v=62',
+  './js/music-player.js?v=71',
+  './js/music-render-worker.js?v=71',
+  './js/sung-lyrics.js?v=62',
+  './js/vendor/chimera-midi.js?v=60',
   './js/parser.js',
   './js/question-image.js?v=55',
   './js/remember.js',
   './js/store.js?v=50',
   './js/structured-ink.js?v=66',
-  './js/study-tools.js?v=69',
+  './js/study-tools.js?v=71',
   './js/theme.js?v=63',
   './js/vendor/inflate.mjs',
   './js/vendor/nerdamer.mjs',

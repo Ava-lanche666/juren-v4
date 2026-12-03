@@ -4,7 +4,7 @@ import { Midi, parseMidi, HumanVoice, BODY_FEMALE, midiToHz, planSong, letterToS
 const rate = 24000;
 const maxSeconds = 360;
 
-function melodyFrom(bytes) {
+async function melodyFrom(bytes) {
   const view = new DataView(bytes);
   if (view.byteLength < 14 || view.getUint32(0) !== 0x4d546864 || view.getUint16(8) > 1 || view.getUint16(12) >= 0x8000) {
     throw Error('请选择标准 MIDI 文件（格式 0 或 1）。');
@@ -16,10 +16,13 @@ function melodyFrom(bytes) {
     let tick = 0;
     for (const event of track) {
       tick += event.deltaTime;
-      if (event.type !== 'lyrics') continue;
+      if (event.type !== 'lyrics' && !(event.type === 'text' && /^[\\/]/.test(event.text || ''))) continue;
       const word = event.text.replace(/^[/\\]+|[-_]+$/g, '').trim();
-      const syllables = /^[a-z']{1,40}$/i.test(word) ? syllabifySegments(letterToSound(word)) : [];
-      if (syllables.length === 1) lyrics.set(tick, { ...syllables[0], text:word });
+      if (!word || word.startsWith('@') || !/[\p{Script=Han}a-z]/iu.test(word)) continue;
+      try {
+        const syllables = await singableWords(word);
+        if (syllables.length) lyrics.set(tick, syllables);
+      } catch { /* Unsupported lyric event; retain other usable events. */ }
     }
   }
   const candidates = midi.tracks.filter(track => !track.instrument.percussion && track.notes.length >= 3).map(track => {
@@ -47,10 +50,12 @@ function melodyFrom(bytes) {
   const shift = mean > 77 ? -12 : mean < 55 ? 12 : 0;
   let hasLyrics = false;
   let previous;
+  let pending = [];
   const melody = notes.map((note, i) => {
     const next = notes[i + 1];
     const span = Math.min(note.duration, (next?.time ?? Infinity) - note.time);
-    const syl = lyrics.get(note.ticks);
+    if (lyrics.has(note.ticks)) pending = [...lyrics.get(note.ticks)];
+    const syl = pending.shift();
     if (syl) { hasLyrics = true; previous = syl; }
     const carried = previous ? {...previous,onset:[],melisma:true} : {text:'啦',onset:[],nucleus:{ipa:'a'},coda:[]};
     return {
@@ -137,8 +142,8 @@ function renderQuick(melody,duration,nasal,progress) {
   return output;
 }
 
-async function render(bytes, {nasal = false, mode = 'auto', words = ''} = {}, progress) {
-  let { melody, duration, hasLyrics } = melodyFrom(bytes);
+async function render(bytes, {nasal = false, mode = 'auto', words = '', preview = false} = {}, progress) {
+  let { melody, duration, hasLyrics } = await melodyFrom(bytes);
   let lyricCount = 0;
   let excerpt = false;
   if (mode === 'custom') {
@@ -151,6 +156,13 @@ async function render(bytes, {nasal = false, mode = 'auto', words = ''} = {}, pr
     duration = last.time + last.beats;
     hasLyrics = true;
     lyricCount = notes.filter(note=>!note.melisma).length;
+  }
+  if (preview && duration > 15) {
+    melody = melody.filter(note => note.time < 15).map(note => ({...note, beats:Math.min(note.beats,15-note.time)}));
+    melody.at(-1).gap = Infinity;
+    duration = 15;
+    excerpt = true;
+    if (mode === 'custom') lyricCount = melody.filter(note=>!note.syl.melisma).length;
   }
   if (mode === 'midi' && !hasLyrics) throw Error('这份 MIDI 没有可直接演唱的歌词。请选择「自己填歌词」，或换一份带歌词的曲谱。');
   if (!hasLyrics || mode === 'hum') return { buffer:wave(renderQuick(melody,duration,nasal,progress)), hasLyrics:false };

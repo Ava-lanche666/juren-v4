@@ -3,9 +3,9 @@ import { makeDayPlans } from './day-plan.js?v=61';
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { bindMusicDock } from './music-dock.js?v=62';
+import { bindMusicDock } from './music-dock.js?v=71';
 import { bindDockLens } from './dock-lens.js?v=65';
-import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=69';
+import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=71';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
@@ -459,6 +459,7 @@ async function enterApp() {
     ? location.hash.replace('#', '') : 'timeline';
   renderShell();
   navigate(ui.view, true);
+  if (ui.view === 'timeline') { try { if (sessionStorage.getItem('juren-document-open') === '1') openDocumentTool(); } catch {} }
   if (store.getSession()?.repairedFirstLevel) {
     store.getSession().repairedFirstLevel = false;
     showLevelUp(1);
@@ -2164,6 +2165,7 @@ function openDocumentTool() {
     bindDocumentConverter(root.querySelector('form'));
   }
   panel.hidden = false;
+  try { sessionStorage.setItem('juren-document-open','1'); } catch {}
   $('#documentToolTitle').focus({preventScroll:true});
 }
 
@@ -2171,6 +2173,7 @@ function closeDocumentTool(restoreFocus = true, clear = false) {
   const panel = $('#documentTool');
   if (panel.hidden && !clear) return;
   panel.hidden = true;
+  try { sessionStorage.removeItem('juren-document-open'); } catch {}
   if (clear) $('#documentToolForm').replaceChildren();
   if (restoreFocus) $('[data-action="study-converter"]')?.focus({preventScroll:true});
 }
