@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="./assets/themes.css?v=25">
   <link rel="stylesheet" href="./assets/premium.css?v=36">
   <link rel="stylesheet" href="./assets/question-photo.css?v=25">
-  <link rel="stylesheet" href="./assets/glass.css?v=70">
+  <link rel="stylesheet" href="./assets/glass.css?v=73">
   <link rel="stylesheet" href="./assets/week-agenda.css?v=64">
   <link rel="stylesheet" href="./assets/personalize.css?v=32">
   <link rel="stylesheet" href="./assets/plum.css?v=34">
@@ -261,10 +261,10 @@
             <span id="weatherChipIcon"></span>
             <span><b id="weatherChipTemp">--°</b><small id="weatherChipCity">北京</small></span>
           </button>
-          <button class="btn btn--ghost btn--icon mobile-only" id="mobileLock" type="button" title="锁定空间">
+          <button class="btn btn--ghost btn--icon mobile-only" id="mobileLock" type="button" aria-label="锁定空间" title="锁定空间">
             <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
           </button>
-          <button class="btn btn--primary topbar-add" id="quickAddBtn" type="button">
+          <button class="btn btn--soft topbar-add" id="quickAddBtn" type="button" aria-label="新日程">
             <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
             <span>新日程</span>
           </button>
@@ -313,7 +313,7 @@
     </section>
   </div>
 
-  <dialog id="sheet" class="sheet">
+  <dialog id="sheet" class="sheet" aria-labelledby="sheetTitle">
     <div class="sheet-head">
       <div>
         <p class="eyebrow" id="sheetKicker">DETAIL</p>
@@ -343,6 +343,6 @@
     <div class="noscript">聚仁需要启用 JavaScript 才能运行。你的数据不会被上传。</div>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=72"></script>
+  <script type="module" src="./js/app.js?v=73"></script>
 </body>
 </html>

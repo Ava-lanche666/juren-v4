@@ -1122,7 +1122,7 @@ function timelineHTML() {
   const nextCard = next ? `
     <article class="next-card">
       <span class="fracture-skin" aria-hidden="true"></span>
-      <p class="eyebrow eyebrow--light">UP NEXT / 接下来</p>
+      <p class="eyebrow eyebrow--light">接下来</p>
       <div class="next-main">
         <div class="next-time">${esc(next.start)}</div>
         <div class="next-info">
@@ -1134,7 +1134,7 @@ function timelineHTML() {
     </article>` : `
     <article class="next-card">
       <span class="fracture-skin" aria-hidden="true"></span>
-      <p class="eyebrow eyebrow--light">UP NEXT / 接下来</p>
+      <p class="eyebrow eyebrow--light">接下来</p>
       <div class="next-empty">
         <h3>这周还没有下一件事。</h3>
         <p>先放一件真正重要的事，其他的可以慢慢来。</p>
@@ -1146,14 +1146,14 @@ function timelineHTML() {
     <section class="view timeline-page">
       <div class="timeline-head">
         <div>
-          <p class="eyebrow">TIME RIVER / WEEK ${isoWeek(start)}</p>
+          <p class="eyebrow">第 ${isoWeek(start)} 周</p>
           <h2>${headline}</h2>
           <p>${summary}</p>
         </div>
         <div class="timeline-actions">
+          <button class="btn btn--primary" data-action="add-event" type="button">${icon('plus', 16)} 新日程</button>
+          <button class="btn btn--soft" data-action="open-import" type="button">${icon('scan', 16)} 识别通知</button>
           <button class="btn btn--soft" data-action="go-coach-photo" type="button">${icon('scan', 16)} 拍照录错题</button>
-          <button class="btn btn--primary" data-action="open-import" type="button">${icon('scan', 16)} 识别通知</button>
-          <button class="btn btn--ghost" data-action="add-event" type="button">${icon('plus', 16)} 新日程</button>
         </div>
       </div>
 
@@ -1466,7 +1466,7 @@ function coachHTML() {
 
             <div class="composer-input">
               <textarea id="chatInput" rows="1" placeholder="${ui.wrongMode ? '补充你当时的思路，或直接发送…' : '贴一道题，或问我怎么安排时间…'}" aria-label="输入消息"></textarea>
-              <button class="send-btn" data-action="send-chat" type="button" title="发送" ${ui.busy ? 'disabled' : ''}>${icon('send', 16)}</button>
+              <button class="send-btn" data-action="send-chat" type="button" aria-label="发送消息" title="发送" ${ui.busy ? 'disabled' : ''}>${icon('send', 16)}</button>
             </div>
           </div>
         </section>

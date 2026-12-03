@@ -39,30 +39,14 @@
 }
 :root[data-theme] .main { background: transparent; }
 
-/* 面板的边缘高光沿上沿最明显，内容区域保持足够实色以保障阅读。 */
-:root[data-theme] :is(.auth-card,.metric-card,.chat-panel,.profile-panel,.q-card,.settings-card,.timeline-board,.sheet) {
-  background: linear-gradient(145deg, var(--glass-inner), transparent 31%), var(--glass-surface);
-  border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 var(--glass-inner), var(--glass-shadow);
+/* 内容使用主题表面色，背景虚化留给浮动的导航和弹层。 */
+:root[data-theme] :is(.auth-card,.metric-card,.chat-panel,.profile-panel,.q-card,.settings-card,.timeline-board,.agenda-day,.study-launcher,.motivation-quote) {
+  background:var(--surface);
+  border-color:var(--line);
+  box-shadow:var(--shadow-sm);
+  -webkit-backdrop-filter:none; backdrop-filter:none;
 }
-:root[data-theme] :is(.metric-card,.q-card,.settings-card,.timeline-board) {
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
-}
-:root[data-theme] :is(.auth-card,.chat-panel,.profile-panel,.sheet) {
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
-}
-:root[data-theme] :is(.metric-card,.q-card,.settings-card,.timeline-board) {
-  box-shadow: inset 0 1px 0 var(--glass-inner), var(--glass-shadow);
-}
-:root[data-theme] :is(.metric-card,.q-card,.settings-card,.timeline-board):hover {
-  border-color: color-mix(in srgb, var(--glass-edge) 73%, var(--gold));
-}
-:root[data-theme] :is(.chat-head,.composer,.sheet-head) {
-  background: var(--glass-soft);
-  border-color: var(--line);
-}
+:root[data-theme] :is(.chat-head,.composer) { background:var(--surface); border-color:var(--line); }
 :root[data-theme] :is(.mobile-glance .glance-item,.empty-state,.chat-starters,.radio-card,.module-card,.data-cell,.city-current,.detail-cell,.photo-entry,.theme-option) {
   background: var(--glass-soft);
   border-color: var(--glass-edge);
@@ -130,10 +114,10 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-theme] :is(.auth-card,.metric-card,.chat-panel,.profile-panel,.q-card,.settings-card,.timeline-board,.sheet,.topbar,.bottom-nav,.sidebar) { background: var(--surface); }
 }
-@media (max-width: 760px) {
-  :root[data-theme] .auth-card { border-radius: 26px; }
+@media (max-width: 980px) {
   :root[data-theme] .bottom-nav {
-    left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
     width: auto; margin: 0; padding: 6px;
     border: 1px solid var(--glass-edge); border-radius: 28px;
     overflow: hidden; isolation: isolate;
@@ -201,18 +185,13 @@
   color:var(--ink);
   box-shadow:inset 0 1px var(--liquid-rim),inset 0 0 0 1px var(--liquid-lens-edge),0 3px 10px var(--liquid-shade);
 }
-:root[data-theme] :is(.metric-card,.q-card,.settings-card,.chat-panel,.profile-panel,.agenda-day,.study-launcher,.auth-card,.motivation-quote) {
-  background:var(--liquid-light),var(--liquid-tint),color-mix(in srgb,var(--glass-surface) 68%,var(--surface));
-  border-color:var(--liquid-line);
-  box-shadow:inset 0 1px var(--liquid-rim),inset 0 -1px var(--liquid-shade),0 9px 24px var(--liquid-shade);
-}
 :root[data-theme] :is(.sheet,.document-tool-inner,.music-panel) {
   background:var(--liquid-light),color-mix(in srgb,var(--glass-surface) 42%,var(--surface));
   border-color:var(--liquid-line);
   box-shadow:inset 0 1px var(--liquid-rim),0 24px 65px var(--liquid-shade);
   -webkit-backdrop-filter:blur(20px) saturate(145%); backdrop-filter:blur(20px) saturate(145%);
 }
-:root[data-theme] :is(.sheet-head,.chat-head,.composer) {
+:root[data-theme] .sheet-head {
   background:var(--liquid-light),color-mix(in srgb,var(--surface) 91%,transparent);
 }
 :root[data-theme] :is(.btn--soft,.week-btn,.chip-toggle,.agenda-add) {
@@ -234,7 +213,7 @@
   }
 }
 
-@media (max-width:760px) {
+@media (max-width:980px) {
   :root[data-theme] .app .bottom-nav {
     --dock-padding:6px;
     --dock-tint:39%;
@@ -314,5 +293,66 @@
   :root[data-theme] .bottom-nav:has(> .bottom-item.is-active)::before,
   :root[data-theme] .bottom-nav.is-sliding:has(> .bottom-item.is-active)::before {
     --dock-lens-scale:1; transition:none;
+  }
+}
+
+/* 留出系统安全区，确保常用触控操作有足够的点击面积。 */
+:root[data-theme] :is(.weather-chip,.send-btn,#sheetClose):focus-visible {
+  outline:2px solid var(--ink); outline-offset:2px;
+}
+:root[data-theme] .sheet-head { align-items:center; }
+:root[data-theme] #sheetClose { inline-size:44px; block-size:44px; flex:none; }
+:root[data-theme] .timeline-actions .btn { min-block-size:44px; }
+:root[data-theme] :is(.chat-scroll,.settings-card,.profile-panel) { color:var(--ink); }
+:root[data-theme] :is(.chat-head-info small,.settings-card > p) { color:var(--ink-2); }
+:root[data-theme] .chat-head-info b { font-size:max(.9375rem,calc(15px * var(--user-font-scale))); }
+:root[data-theme] .chat-head-info small { font-size:max(.75rem,calc(12px * var(--user-font-scale))); overflow-wrap:anywhere; }
+:root[data-theme] .msg-bubble { font-size:max(.9375rem,calc(15px * var(--user-font-scale))); }
+@media (min-width:600px) and (max-width:980px) {
+  :root[data-theme] .app .bottom-nav { left:50%; right:auto; width:min(460px,90%); transform:translateX(-50%); }
+}
+@media (max-width:980px) {
+  :root[data-theme] .app .topbar {
+    position:sticky; top:0; z-index:15;
+    gap:8px; height:auto; min-height:calc(60px + env(safe-area-inset-top));
+    padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right));
+  }
+  :root[data-theme] .topbar-left { gap:8px; }
+  :root[data-theme] .topbar-title { display:block; min-width:0; }
+  :root[data-theme] :is(.topbar-title .eyebrow,.mobile-brand > span:last-child) { display:none; }
+  :root[data-theme] .topbar-title h1 {
+    margin:0; color:var(--ink); font-family:var(--sans); font-weight:650;
+    font-size:clamp(1rem,calc(19px * var(--user-font-scale)),1.5rem);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  :root[data-theme] :is(#mobileLock,#quickAddBtn,.weather-chip) { min-inline-size:44px; min-block-size:44px; }
+  :root[data-theme] :is(#mobileLock,#quickAddBtn) { border-radius:999px; }
+  :root[data-theme] .app .bottom-item { min-width:0; min-height:54px; font-weight:600; }
+  :root[data-theme] .bottom-item span { overflow-wrap:anywhere; }
+}
+@media (max-width:760px) {
+  :root[data-theme] .timeline-head { gap:14px; padding-block:20px 16px; }
+  :root[data-theme] .timeline-head p { color:var(--ink-2); }
+  :root[data-theme] .timeline-actions .btn { font-size:max(.8125rem,calc(13px * var(--user-font-scale))); }
+  :root[data-theme] .chat-head > .pill { display:none; }
+  :root[data-theme] .composer-top { flex-wrap:wrap; }
+  :root[data-theme] .photo-quick-actions { width:auto; }
+  :root[data-theme] :is(.send-btn,.photo-picker,.wrong-toggle) { min-inline-size:44px; min-block-size:44px; }
+  :root[data-theme] #sheet[open] {
+    display:flex; flex-direction:column;
+    max-height:min(94dvh,calc(100dvh - env(safe-area-inset-top) - 8px));
+    border-radius:26px 26px 0 0;
+  }
+  :root[data-theme] #sheet > .sheet-head { flex:none; padding:10px 16px; }
+  :root[data-theme] #sheet > .sheet-body { min-height:0; max-height:none; overscroll-behavior:contain; }
+  :root[data-theme] #sheet .sheet-actions { flex-wrap:wrap; }
+}
+@media (prefers-contrast:more) {
+  :root[data-theme] .app :is(.topbar,.bottom-nav,.sidebar), :root[data-theme] .sheet-head {
+    background:var(--surface); border-color:var(--ink-2); -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+  :root[data-theme] .bottom-nav:has(> .bottom-item.is-active)::before {
+    background:var(--surface-2); -webkit-backdrop-filter:none; backdrop-filter:none;
+    box-shadow:inset 0 0 0 2px var(--ink);
   }
 }
