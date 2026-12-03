@@ -5,17 +5,17 @@ import { makeDayPlans } from './day-plan.js?v=61';
 
 import { bindMusicDock } from './music-dock.js?v=62';
 import { bindDockLens } from './dock-lens.js?v=65';
-import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=68';
+import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=69';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
 import * as remember from './remember.js';
-import { icon, weatherMeta, weatherIcon, weatherTip } from './icons.js';
+import { icon, weatherMeta, weatherIcon, weatherTip } from './icons.js?v=69';
 import {
   addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
-import * as ai from './ai.js?v=68';
+import * as ai from './ai.js?v=69';
 import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath } from './question-image.js?v=55';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 
@@ -2285,7 +2285,7 @@ function openEventSheet(existing = null, defaults = {}) {
       <label class="field"><span>这件事是什么</span>
         <input id="evTitle" value="${esc(ev.title)}" placeholder="例如：高数随堂测验 / 社团例会" required maxlength="60">
       </label>
-      <div class="form-grid form-grid--3">
+      <div class="form-grid event-date-time">
         <label class="field"><span>日期</span><input id="evDate" type="date" value="${esc(ev.date)}" required></label>
         <label class="field"><span>开始</span><input id="evStart" type="time" value="${esc(ev.start)}" required></label>
         <label class="field"><span>结束</span><input id="evEnd" type="time" value="${esc(ev.end)}" required></label>

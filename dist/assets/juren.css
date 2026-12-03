@@ -1412,6 +1412,22 @@ svg { display: block; }
 .form-grid .field > span { font-size: calc(10px * var(--user-font-scale)); }
 .form-grid .field input, .form-grid .field textarea, .form-grid .field select { min-height: 38px; font-size: calc(12px * var(--user-font-scale)); }
 .form-grid .field textarea { min-height: 76px; }
+.event-date-time { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)); }
+.event-date-time .field input { min-inline-size: 0; max-inline-size: 100%; }
+@media (max-width: 760px) {
+  .event-date-time { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-date-time > .field:first-child { grid-column: 1 / -1; }
+  .event-date-time .field input {
+    display: block;
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    min-block-size: 44px;
+    font-size: max(16px, calc(14px * var(--user-font-scale)));
+    text-align: start;
+  }
+  .event-date-time input::-webkit-date-and-time-value { min-width: 0; margin: 0; text-align: start; }
+}
 .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper-2); }
 .segmented button { padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-3); font-size: calc(10.5px * var(--user-font-scale)); }
 .segmented button.is-active { background: var(--surface-2); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 4, 18, 0.35); }

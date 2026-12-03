@@ -1,10 +1,11 @@
-import { localMath } from './local-math.js?v=68';
+import { localMath } from './local-math.js?v=69';
 import { useInkModel } from './ink-client.js?v=67';
 import { recognizeStructuredInk } from './structured-ink.js?v=66';
 import { hasEquation } from './equation-input.js?v=66';
 import { eraseStrokes } from './ink-eraser.js?v=66';
 import { bindArchiveExtraction } from './archive-ui.js?v=66';
 import { editableMath, showCalculatorMath } from './calculator-display.js?v=67';
+import { icon } from './icons.js?v=69';
 
 const functions = {sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,ln:Math.log,log:Math.log10,exp:Math.exp,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};
 export function normalizeMath(expression) {
@@ -293,9 +294,11 @@ const calculatorHTML = `
       <details class="calc-examples"><summary>手写帮助</summary><p>手写可识别分数、上标和根式。写上等号可解一元一次、二次方程；联立一次方程每行写一个。橡皮擦划到哪一笔就擦掉哪一笔，再点一次可继续书写。首次使用需下载约 50 MB 的模型与运行组件，笔迹在本机识别。模型 <a href="https://github.com/aburousan/ink2latex" target="_blank" rel="noopener">ink2latex</a>（Kazi Abu Rousan，基于 Google MathWriting，权重 <a href="./js/vendor/ink2latex/WEIGHTS_LICENSE.md" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>）。</p></details>
     </section>
     <section id="calcKeyboard" class="calc-keyboard">
-      <div class="study-keys">${['清空','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','.','0','+','='].map(key =>
-        key === '=' ? '<button class="btn btn--primary" type="submit" aria-label="计算">=</button>' :
-          '<button class="btn btn--soft" type="button" data-key="' + key + '">' + key + '</button>').join('')}</div>
+      <div class="study-keys">${['清空','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','.','0','+','='].map(key => {
+        if (key === '=') return '<button class="btn btn--primary" type="submit" aria-label="计算">=</button>';
+        if (key === '⌫') return `<button class="btn btn--soft calc-backspace" type="button" data-key="⌫" aria-label="退格">${icon('backspace',24)}</button>`;
+        return `<button class="btn btn--soft" type="button" data-key="${key}">${key}</button>`;
+      }).join('')}</div>
       <details class="calc-examples"><summary>科学函数与更多符号</summary>
         <div class="study-keys calc-functions">${['x','y','z','等号','换行','sin(','cos(','tan(','ln(','log(','√(','^','!','π','e','%',','].map(key =>
           '<button class="btn btn--soft" type="button" data-key="' + ({'等号':'=','换行':'newline'}[key] || key) + '">' + key.replace('(', '') + '</button>').join('')}</div>

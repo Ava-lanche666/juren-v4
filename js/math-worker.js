@@ -1,4 +1,4 @@
-import { computeMath } from './math-engine.js?v=68';
+import { computeMath } from './math-engine.js?v=69';
 
 self.onmessage = ({data}) => {
   try { self.postMessage({result:computeMath(data)}); }

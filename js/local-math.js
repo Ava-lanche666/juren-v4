@@ -1,6 +1,6 @@
 export function localMath(request) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./math-worker.js?v=68',import.meta.url), {type:'module'});
+    const worker = new Worker(new URL('./math-worker.js?v=69',import.meta.url), {type:'module'});
     const finish = (error, value) => {
       clearTimeout(timer);
       worker.terminate();

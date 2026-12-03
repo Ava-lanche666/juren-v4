@@ -25,6 +25,7 @@
 .study-result { display:block; padding:14px; min-height:50px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--surface-2); color:var(--ink); font: 600 calc(22px * var(--user-font-scale)) / 1.4 var(--mono); overflow-wrap:anywhere; }
 .study-keys { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
 .study-keys .btn { min-height:44px; padding:5px; justify-content:center; }
+.study-keys .calc-backspace .icon { width:24px; height:24px; stroke-width:1.9; }
 .study-help,.study-status { margin:0; color:var(--ink-2); font-size:calc(13px * var(--user-font-scale)); line-height:1.55; }
 .study-status:empty { display:none; }
 @media(prefers-reduced-transparency:reduce) {
