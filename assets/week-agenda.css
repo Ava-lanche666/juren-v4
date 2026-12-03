@@ -147,3 +147,34 @@
   .timeline-page .tl-event { background:color-mix(in srgb,var(--surface) 80%,var(--event-tone)); }
 }
 @media (prefers-reduced-motion:reduce) { .timeline-page .tl-event { transition:none; } }
+
+/* 同一块玻璃承载日历网格，日期和日程保留独立的阅读底色。 */
+:root[data-theme] .timeline-page .week-day {
+  background:var(--liquid-light),color-mix(in srgb,var(--glass-soft) 76%,var(--surface));
+  border-color:var(--liquid-line);
+  box-shadow:inset 0 1px var(--liquid-rim),0 4px 12px var(--liquid-shade);
+}
+:root[data-theme] .timeline-page .week-day.is-selected {
+  background:var(--liquid-light),var(--liquid-lens-fill);
+  border-color:var(--liquid-lens-edge);
+  box-shadow:inset 0 1px var(--liquid-rim),inset 0 -2px 3px var(--liquid-shade),0 5px 12px var(--liquid-shade);
+}
+@media (min-width:761px) {
+  :root[data-theme] .timeline-page .timeline-board {
+    background:var(--liquid-light),var(--liquid-tint),color-mix(in srgb,var(--glass-surface) 71%,var(--surface));
+    border-color:var(--liquid-line);
+    box-shadow:var(--liquid-lift);
+  }
+  .timeline-page :is(.tl-gutter,.lane-gutter) {
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+}
+@media (prefers-reduced-transparency:reduce) {
+  :root[data-theme] .timeline-page :is(.week-day,.timeline-board) {
+    background:var(--surface);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+  :root[data-theme] .timeline-page .week-day.is-selected { background:var(--liquid-lens-fill); }
+}

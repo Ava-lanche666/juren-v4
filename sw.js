@@ -3,21 +3,21 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v63';
+const CACHE = 'juren-shell-v64';
 const SHELL = [
   './assets/coach-avatar.webp',
   './assets/fracture.css?v=46',
-  './assets/glass.css?v=63',
+  './assets/glass.css?v=64',
   './assets/juren.css?v=47',
   './assets/levels.css?v=48',
   './assets/personalize.css?v=32',
   './assets/plum.css?v=34',
   './assets/premium.css?v=36',
   './assets/question-photo.css?v=25',
-  './assets/study-tools.css?v=63',
+  './assets/study-tools.css?v=64',
   './assets/themes.css?v=25',
   './assets/warm.css?v=25',
-  './assets/week-agenda.css?v=63',
+  './assets/week-agenda.css?v=64',
   './document.html',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',

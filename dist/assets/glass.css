@@ -160,37 +160,51 @@
   :root[data-theme] :is(.metric-card,.q-card,.settings-card,.theme-option) { transition-duration: 0s; }
 }
 
-/* Three related materials: thin floating navigation, denser reading cards,
-   and a near-opaque sheet above the dimmed background. */
+/* 镜面高光、边缘与底色分层；主题只提供色彩。 */
 :root[data-theme] {
-  --liquid-rim:color-mix(in srgb, white 70%, transparent);
-  --liquid-shade:color-mix(in srgb, var(--ink) 11%, transparent);
-  --liquid-line:color-mix(in srgb, var(--glass-edge) 72%, var(--line-strong));
-  --liquid-light:radial-gradient(ellipse 76% 82% at 4% -20%, var(--glass-inner), transparent 77%);
-  --liquid-tint:linear-gradient(155deg,transparent 52%,rgba(var(--glass-accent),.09));
-  --liquid-lift:inset 0 1px var(--liquid-rim), inset 0 -1px var(--liquid-shade), 0 10px 25px var(--liquid-shade);
+  --liquid-rim:rgba(255,255,255,.80);
+  --liquid-shade:color-mix(in srgb,var(--ink) 13%,transparent);
+  --liquid-line:color-mix(in srgb,var(--glass-edge) 66%,var(--line-strong));
+  --liquid-light:radial-gradient(ellipse 82% 100% at 10% -44%,var(--glass-inner),transparent 78%);
+  --liquid-tint:linear-gradient(151deg,transparent 48%,color-mix(in srgb,var(--gold) 9%,transparent));
+  --liquid-lift:inset 0 1px 1px var(--liquid-rim),inset 0 -1px 2px var(--liquid-shade),0 10px 25px var(--liquid-shade);
+  --liquid-nav-fill:color-mix(in srgb,var(--glass-dock) 85%,var(--surface));
+  --liquid-lens-fill:color-mix(in srgb,var(--surface) 77%,var(--gold));
+  --liquid-lens-edge:color-mix(in srgb,var(--gold) 48%,var(--liquid-line));
 }
 :root:is([data-theme="night"],[data-theme="graphite"],[data-theme="custom"][data-wall-tone="dark"]) {
-  --liquid-rim:rgba(255,255,255,.19);
-  --liquid-shade:rgba(0,0,0,.33);
-  --liquid-line:rgba(221,236,255,.19);
+  --liquid-rim:rgba(239,248,255,.29);
+  --liquid-shade:rgba(0,0,0,.43);
+  --liquid-line:rgba(221,236,255,.23);
+  --liquid-nav-fill:color-mix(in srgb,var(--glass-dock) 62%,var(--surface));
+  --liquid-lens-fill:color-mix(in srgb,var(--surface) 91%,var(--gold));
+  --liquid-lens-edge:rgba(221,236,255,.33);
 }
-:root[data-theme] :is(.topbar,.bottom-nav,.sidebar,.music-disc) {
-  background:var(--liquid-light),var(--liquid-tint),color-mix(in srgb,var(--glass-dock) 85%,var(--surface));
+:root[data-theme="plum"] { --liquid-nav-fill:color-mix(in srgb,var(--glass-dock) 80%,var(--surface)); }
+
+:root[data-theme] .app :is(.topbar,.bottom-nav,.sidebar,.music-disc) {
+  background:
+    radial-gradient(ellipse 42% 136% at 92% 138%,color-mix(in srgb,var(--gold) 14%,transparent),transparent 76%),
+    var(--liquid-light),var(--liquid-tint),var(--liquid-nav-fill);
   border-color:var(--liquid-line);
   box-shadow:var(--liquid-lift);
-  -webkit-backdrop-filter:blur(26px) saturate(155%); backdrop-filter:blur(26px) saturate(155%);
+  -webkit-backdrop-filter:blur(22px) saturate(150%);
+  backdrop-filter:blur(22px) saturate(150%);
 }
-:root[data-theme] .sidebar { box-shadow:inset -1px 0 var(--liquid-rim), 6px 0 22px var(--liquid-shade); }
+:root[data-theme] .app .topbar.is-scrolled {
+  background-color:color-mix(in srgb,var(--surface) 39%,transparent);
+  box-shadow:var(--liquid-lift),0 4px 16px var(--liquid-shade);
+}
+:root[data-theme] .app .sidebar { box-shadow:inset -1px 0 var(--liquid-rim),6px 0 22px var(--liquid-shade); }
 :root[data-theme] :is(.bottom-item,.nav-item).is-active {
-  background:var(--liquid-light),color-mix(in srgb,var(--surface) 77%,var(--gold));
+  background:var(--liquid-light),var(--liquid-lens-fill);
   color:var(--ink);
-  box-shadow:inset 0 1px var(--liquid-rim), inset 0 0 0 1px var(--liquid-line), 0 3px 10px var(--liquid-shade);
+  box-shadow:inset 0 1px var(--liquid-rim),inset 0 0 0 1px var(--liquid-lens-edge),0 3px 10px var(--liquid-shade);
 }
 :root[data-theme] :is(.metric-card,.q-card,.settings-card,.chat-panel,.profile-panel,.agenda-day,.study-launcher,.auth-card,.motivation-quote) {
-  background:var(--liquid-light),var(--liquid-tint),color-mix(in srgb,var(--glass-surface) 62%,var(--surface));
+  background:var(--liquid-light),var(--liquid-tint),color-mix(in srgb,var(--glass-surface) 68%,var(--surface));
   border-color:var(--liquid-line);
-  box-shadow:inset 0 1px var(--liquid-rim),0 9px 24px var(--liquid-shade);
+  box-shadow:inset 0 1px var(--liquid-rim),inset 0 -1px var(--liquid-shade),0 9px 24px var(--liquid-shade);
 }
 :root[data-theme] :is(.sheet,.document-tool-inner,.music-panel) {
   background:var(--liquid-light),color-mix(in srgb,var(--glass-surface) 42%,var(--surface));
@@ -207,7 +221,7 @@
 }
 :root[data-theme] .chip-toggle[aria-pressed="true"] {
   color:var(--ink); border-color:var(--liquid-line);
-  background:var(--liquid-light),color-mix(in srgb,var(--surface) 73%,var(--gold));
+  background:var(--liquid-light),var(--liquid-lens-fill);
 }
 :root[data-theme] :is(.btn,.nav-item,.bottom-item,.chip-toggle,.agenda-add):focus-visible {
   outline:2px solid var(--gold); outline-offset:2px;
@@ -219,18 +233,54 @@
     border-color:var(--gold);
   }
 }
+
 @media (max-width:760px) {
-  :root[data-theme] .bottom-nav { border-radius:30px; bottom:max(10px,env(safe-area-inset-bottom)); }
-  :root[data-theme] .bottom-item { border-radius:24px; }
+  :root[data-theme] .app .bottom-nav {
+    --dock-padding:6px;
+    padding:var(--dock-padding);
+    border-radius:32px;
+    bottom:max(10px,env(safe-area-inset-bottom));
+  }
+  :root[data-theme] .app .bottom-item { position:relative; z-index:1; border-radius:26px; color:var(--ink-2); }
+  :root[data-theme] .app .bottom-item.is-active { color:var(--ink); }
+  :root[data-theme] .app .bottom-item.is-active svg { filter:none; }
+  /* 无 :has 时，各个按钮仍保留已有选中样式。 */
+  @supports selector(.bottom-nav:has(.is-active)) {
+    :root[data-theme] .bottom-nav:has(> .bottom-item.is-active)::before {
+      content:"";
+      position:absolute;
+      pointer-events:none;
+      inset:var(--dock-padding) auto var(--dock-padding) var(--dock-padding);
+      width:calc((100% - var(--dock-padding) * 2) / 4);
+      border-radius:26px;
+      background:
+        radial-gradient(ellipse 90% 110% at 17% -24%,var(--liquid-rim),transparent 68%),
+        var(--liquid-lens-fill);
+      box-shadow:inset 0 0 0 1px var(--liquid-lens-edge),inset 0 -2px 4px var(--liquid-shade),0 3px 9px var(--liquid-shade);
+      transform:translateX(calc(var(--dock-track,0) * 100%));
+      transition:transform .34s cubic-bezier(.22,.78,.32,1);
+    }
+    .bottom-nav:has(> .is-active:nth-child(2)) { --dock-track:1; }
+    .bottom-nav:has(> .is-active:nth-child(3)) { --dock-track:2; }
+    .bottom-nav:has(> .is-active:nth-child(4)) { --dock-track:3; }
+    :root[data-theme] .bottom-nav:has(> .is-active) .bottom-item.is-active {
+      background:transparent;
+      box-shadow:none;
+    }
+  }
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  :root[data-theme] :is(.topbar,.bottom-nav,.sidebar,.music-disc,.sheet,.document-tool-inner,.music-panel) { background:var(--surface); }
+  :root[data-theme] .app :is(.topbar,.bottom-nav,.sidebar,.music-disc),
+  :root[data-theme] :is(.sheet,.document-tool-inner,.music-panel) { background:var(--surface); }
 }
 @media (prefers-reduced-transparency:reduce) {
-  :root[data-theme] :is(.topbar,.bottom-nav,.sidebar,.music-disc,.sheet,.document-tool-inner,.music-panel,.metric-card,.q-card,.settings-card,.chat-panel,.profile-panel,.agenda-day,.study-launcher,.auth-card,.motivation-quote,.sheet-head,.chat-head,.composer) {
+  :root[data-theme] .app :is(.topbar,.bottom-nav,.sidebar,.music-disc),
+  :root[data-theme] :is(.sheet,.document-tool-inner,.music-panel,.metric-card,.q-card,.settings-card,.chat-panel,.profile-panel,.agenda-day,.study-launcher,.auth-card,.motivation-quote,.sheet-head,.chat-head,.composer) {
     background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none;
   }
+  :root[data-theme] .bottom-nav:has(> .bottom-item.is-active)::before { background:var(--liquid-lens-fill); }
 }
 @media (prefers-reduced-motion:reduce) {
   :root[data-theme] :is(.bottom-item,.nav-item,.btn,.chip-toggle,.agenda-add) { transition:none; }
+  :root[data-theme] .bottom-nav:has(> .bottom-item.is-active)::before { transition:none; }
 }
