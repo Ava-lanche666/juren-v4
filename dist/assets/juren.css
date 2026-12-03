@@ -1752,7 +1752,6 @@ svg { display: block; }
 
 
 .bottom-nav { box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.45); }
-.bottom-item.is-active { color: #eaf1ff !important; }
 .bottom-item.is-active::before {
   content: "";
   position: absolute;

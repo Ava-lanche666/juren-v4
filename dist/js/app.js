@@ -4,6 +4,7 @@ import { makeDayPlans } from './day-plan.js?v=61';
  */
 
 import { bindMusicDock } from './music-dock.js?v=62';
+import { bindDockLens } from './dock-lens.js?v=65';
 import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=63';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
@@ -489,7 +490,14 @@ function renderShell() {
       : '留一点空白给意外。';
   updateWeatherChip();
   updateTopbar();
-  $$('[data-nav]').forEach((el) => el.classList.toggle('is-active', el.dataset.nav === ui.view));
+  $$('[data-nav]').forEach((el) => {
+    const active = el.dataset.nav === ui.view;
+    el.classList.toggle('is-active', active);
+    if (el.matches('.nav-item, .bottom-item')) {
+      if (active) el.setAttribute('aria-current', 'page');
+      else el.removeAttribute('aria-current');
+    }
+  });
   document.title = `${VIEW_TITLES[ui.view] || '聚仁'} · 聚仁`;
 }
 
@@ -522,7 +530,6 @@ function navigate(view, replace = false) {
     if (replace) history.replaceState(null, '', `#${view}`);
     else history.pushState(null, '', `#${view}`);
   }
-  $$('[data-nav]').forEach((el) => el.classList.toggle('is-active', el.dataset.nav === view));
   renderShell();
   renderView();
   window.scrollTo({ top: 0, behavior: 'auto' });
@@ -954,6 +961,7 @@ function registerSW() {
 
 function bindGlobalEvents() {
   bindMusicDock();
+  bindDockLens($('.bottom-nav'), navigate);
   $('#authForm').addEventListener('submit', submitAuth);
   $('#authSwitch').addEventListener('click', () => {
     const next = $('#authSwitch').dataset.mode || 'create';
