@@ -1,5 +1,6 @@
 import nerdamer from './vendor/nerdamer.mjs';
-import { normalizeMath, calculate } from './study-tools.js?v=63';
+import { normalizeMath, calculate } from './study-tools.js?v=66';
+import { solveCalculatorEquation } from './calculator-equations.js?v=66';
 
 const variableNames = new Set(['x','y','z','t','a','b','c','n','m','k','u','v','w','s','r','i','e','pi']);
 const functions = new Set(['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh','sqrt','cbrt','log','log10','exp','abs','floor','ceil','factorial','nthroot','erf','matrix','vector','determinant','invert','transpose','dot','cross','sum','product','gcd','lcm']);
@@ -25,6 +26,7 @@ export function cleanExpression(source) {
 function ntext(expression) { return expression.text('fractions'); }
 
 export function computeMath({ operation, source, variable='x', degrees=false }) {
+  if (operation === 'calculator-equation') return solveCalculatorEquation(source, cleanExpression);
   if (!variableNames.has(variable) || !/^[a-z]$/.test(variable)) throw Error('请选择单个字母作为变量。');
   if (operation === 'numeric') {
     try { return String(calculate(source, degrees)); }

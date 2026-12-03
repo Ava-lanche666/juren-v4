@@ -285,7 +285,7 @@ body:has(#sheet[open]) :is(.music-disc,.music-panel) { visibility:hidden; pointe
 .calc-screen { position:sticky; top:-1px; z-index:2; display:grid; gap:5px; padding:10px; background:var(--surface); background:var(--liquid-light),var(--surface); }
 .calc-screen textarea { min-height:42px; max-height:90px; resize:vertical; }
 .calc-screen .study-result { min-height:0; margin:0; padding:5px 8px; }
-.calc-ink-actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.calc-ink-actions { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
 .calc-ink-actions .btn { justify-content:center; min-height:42px; padding-inline:3px; }
 .calc-ink canvas { height:clamp(128px,33dvh,390px); }
 .calc-ink-status { max-height:3.25em; overflow:auto; }
@@ -327,3 +327,15 @@ body:has(#sheet[open]) :is(.music-disc,.music-panel) { visibility:hidden; pointe
     var(--custom-wallpaper,none) center / cover no-repeat fixed,var(--paper);
 }
 :root[data-theme="custom"][data-wall-tone="dark"] .btn--primary { color:var(--paper); }
+
+.calc-ink-actions [aria-pressed="true"] { color:var(--ui-primary-ink); background:var(--ui-primary); }
+.calc-ink:has([data-ink-eraser][aria-pressed="true"]) canvas { cursor:cell; }
+.calc-screen .study-result { overflow-wrap:anywhere; }
+
+#studyConvert.is-archive-mode [data-document-control] { display:none; }
+.archive-pane:not([hidden]) { display:grid; gap:8px; }
+.archive-pane ul { margin:0; padding:0; list-style:none; max-height:min(48dvh,360px); overflow:auto; }
+.archive-pane ul:empty { display:none; }
+.archive-pane li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--line); }
+.archive-pane li span { min-width:0; overflow-wrap:anywhere; }
+.archive-pane li button { flex:none; }

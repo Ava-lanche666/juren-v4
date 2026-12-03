@@ -50,6 +50,9 @@ function digit(strokes) {
     const [a,c] = strokes.map(stroke => bounds([stroke]));
     const horizontal = a.width > a.height*2 ? a : c;
     const vertical = horizontal === a ? c : a;
+    if ([a,c].every(bar => bar.width > Math.max(12,bar.height*4)) &&
+        Math.min(a.right,c.right)-Math.max(a.left,c.left) > Math.min(a.width,c.width)*.65 &&
+        Math.abs((a.top+a.bottom)-(c.top+c.bottom))/2 > Math.max(a.height,c.height)+2 && b.height < b.width*.8) return '=';
     if (horizontal.width > horizontal.height*2 && vertical.height > vertical.width*2 &&
         horizontal.left < vertical.right && horizontal.right > vertical.left &&
         vertical.top < horizontal.bottom && vertical.bottom > horizontal.top) return '+';
@@ -126,5 +129,5 @@ export function recognizeStructuredInk(strokes) {
     return exponent ? `(sqrt(${base}))^${exponent}` : `sqrt(${base})`;
   }
   const row = readRow(strokes);
-  return row && /^-?\d+(?:[+*/-]-?\d+)*$/.test(row) ? row : null;
+  return row && /^-?\d+(?:[+*/-]-?\d+)*(?:=-?\d+(?:[+*/-]-?\d+)*)?$/.test(row) ? row : null;
 }

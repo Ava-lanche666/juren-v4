@@ -3,7 +3,7 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v65';
+const CACHE = 'juren-shell-v66';
 const SHELL = [
   './assets/coach-avatar.webp',
   './assets/fracture.css?v=46',
@@ -14,7 +14,7 @@ const SHELL = [
   './assets/plum.css?v=34',
   './assets/premium.css?v=36',
   './assets/question-photo.css?v=25',
-  './assets/study-tools.css?v=64',
+  './assets/study-tools.css?v=66',
   './assets/themes.css?v=25',
   './assets/warm.css?v=25',
   './assets/week-agenda.css?v=64',
@@ -25,8 +25,14 @@ const SHELL = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './index.html',
-  './js/ai.js?v=63',
-  './js/app.js?v=65',
+  './js/ai.js?v=66',
+  './js/app.js?v=66',
+  './js/archive-reader.js?v=66',
+  './js/archive-ui.js?v=66',
+  './js/archive-worker.js?v=66',
+  './js/calculator-equations.js?v=66',
+  './js/equation-input.js?v=66',
+  './js/ink-eraser.js?v=66',
   './js/crypto.js',
   './js/data.js?v=49',
   './js/day-plan.js?v=61',
@@ -34,9 +40,9 @@ const SHELL = [
   './js/icons.js',
   './js/ink-client.js?v=61',
   './js/levels.js',
-  './js/local-math.js?v=63',
-  './js/math-engine.js?v=63',
-  './js/math-worker.js?v=63',
+  './js/local-math.js?v=66',
+  './js/math-engine.js?v=66',
+  './js/math-worker.js?v=66',
   './js/music-custom.js?v=62',
   './js/music-dock.js?v=62',
   './js/music-index.js?v=61',
@@ -46,8 +52,8 @@ const SHELL = [
   './js/question-image.js?v=55',
   './js/remember.js',
   './js/store.js?v=50',
-  './js/structured-ink.js?v=58',
-  './js/study-tools.js?v=63',
+  './js/structured-ink.js?v=66',
+  './js/study-tools.js?v=66',
   './js/theme.js?v=63',
   './js/vendor/inflate.mjs',
   './js/vendor/nerdamer.mjs',
