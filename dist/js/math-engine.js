@@ -1,6 +1,6 @@
 import nerdamer from './vendor/nerdamer.mjs';
-import { normalizeMath, calculate } from './study-tools.js?v=67';
-import { solveCalculatorEquation } from './calculator-equations.js?v=66';
+import { normalizeMath, calculate } from './study-tools.js?v=68';
+import { solveCalculatorEquation } from './calculator-equations.js?v=68';
 
 const variableNames = new Set(['x','y','z','t','a','b','c','n','m','k','u','v','w','s','r','i','e','pi']);
 const functions = new Set(['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh','sqrt','cbrt','log','log10','exp','abs','floor','ceil','factorial','nthroot','erf','matrix','vector','determinant','invert','transpose','dot','cross','sum','product','gcd','lcm']);

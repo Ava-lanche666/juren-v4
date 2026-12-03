@@ -6,31 +6,43 @@ import { equationLines } from './equation-input.js?v=66';
 const supported = 'xyztrabcnmkuvws';
 const format = value => value.text('fractions');
 const zero = value => format(value) === '0';
-const expand = text => nerdamer.expand(text);
+const expand = text => nerdamer(text).expand();
+const tokensOf = text => [...text.matchAll(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[a-z]+/g)];
+const isVariable = name => name.length === 1 && supported.includes(name);
+
+function afterParenthesis(text, start) {
+  let depth = 1;
+  for (let end = start + 1; end < text.length; end++) {
+    if (text[end] === '(') depth++;
+    if (text[end] === ')' && --depth === 0) return end + 1;
+  }
+  throw Error('请检查算式的括号是否成对。');
+}
 
 function parseSide(text, variables) {
   // Only polynomial input is accepted. Check each denominator before simplification
   // so x/x and other removable singularities do not turn into identities.
-  const names = text.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[a-z]+/g) || [];
-  for (const name of names.filter(name => /^[a-z]/.test(name))) {
+  const roots = [];
+  for (const token of tokensOf(text)) {
+    const [name] = token;
+    if (!/^[a-z]/.test(name)) continue;
     if (name === 'pi' || name === 'e') continue;
-    if (name.length > 1 || !supported.includes(name)) throw Error('目前支持多项式方程，常用变量如 x、y、z。');
+    if (name === 'sqrt') {
+      const opening = token.index + /^sqrt\s*/.exec(text.slice(token.index))[0].length;
+      if (text[opening] !== '(') throw Error('请把根号下的算式放在括号内。');
+      const radicand = text.slice(opening + 1, afterParenthesis(text, opening) - 1);
+      if (!radicand.trim()) throw Error('请填写根号下的算式。');
+      if (tokensOf(radicand).some(([word]) => isVariable(word))) throw Error('方程的根号内可以有数字或常量，请勿放入未知数。');
+      roots.push(radicand);
+      continue;
+    }
+    if (!isVariable(name)) throw Error('目前支持多项式方程，常用变量如 x、y、z。');
     variables.add(name);
   }
   for (const match of text.matchAll(/\/(?:\s*[+-])?\s*/g)) {
     const start = match.index + match[0].length;
-    let end = start;
-    if (text[start] === '(') {
-      let depth = 0;
-      do {
-        if (text[end] === '(') depth++;
-        if (text[end] === ')') depth--;
-        end++;
-      } while (depth && end < text.length);
-    } else {
-      end += /^[a-z]+/.exec(text.slice(start))?.[0].length || 1;
-    }
-    if (/[a-df-hj-oq-z]/.test(text.slice(start, end).replaceAll('pi', ''))) {
+    const end = text[start] === '(' ? afterParenthesis(text, start) : start + (/^[a-z]+/.exec(text.slice(start))?.[0].length || 1);
+    if (tokensOf(text.slice(start, end)).some(([word]) => isVariable(word))) {
       throw Error('目前支持多项式方程，分母里请勿包含未知数。');
     }
   }
@@ -41,6 +53,9 @@ function parseSide(text, variables) {
   // Validate exponent syntax even if the calculation would cancel the term.
   const withoutPowers = text.replace(/\^\s*(?:\(\s*\d+\s*\)|\d+(?![\d.]))/g, '');
   if (withoutPowers.includes('^')) throw Error('目前支持多项式方程，指数须为非负整数。');
+  for (const radicand of roots.reverse()) {
+    if (nerdamer(radicand).lt('0')) throw Error('实数范围内，根号下的值须为非负实数。');
+  }
   return expand(text);
 }
 
@@ -95,6 +110,15 @@ export function solveCalculatorEquation(source, cleanExpression) {
   const [name] = names;
   if ([left,right].some(side => !zero(nerdamer.diff(side, name, 3)))) throw Error('单个方程目前支持一元一次和一元二次。');
   if (!difference.variables().length) return zero(difference) ? '在实数范围内恒成立。' : '方程无解。';
-  const real = nerdamer.solveEquations(String(difference), name).map(String).filter(value => !/\bi\b/.test(value));
-  return real.length ? `${name} = ${[...new Set(real)].join(' 或 ')}` : '方程无实数解。';
+  const c = difference.sub(name, '0');
+  const b = nerdamer.diff(difference, name).sub(name, '0');
+  const twiceA = nerdamer.diff(difference, name, 2).sub(name, '0');
+  if (zero(twiceA)) return `${name} = ${format(nerdamer(`-(${c})/(${b})`))}`;
+  // Use exact coefficients so roots in constant terms survive the quadratic formula.
+  const discriminant = expand(`(${b})^2-2*(${twiceA})*(${c})`);
+  if (discriminant.lt('0')) return '方程无实数解。';
+  if (zero(discriminant)) return `${name} = ${format(nerdamer(`-(${b})/(${twiceA})`))}`;
+  const minus = nerdamer(`(-(${b})-sqrt(${discriminant}))/(${twiceA})`);
+  const plus = nerdamer(`(-(${b})+sqrt(${discriminant}))/(${twiceA})`);
+  return `${name} = ${(twiceA.lt('0') ? [plus,minus] : [minus,plus]).map(format).join(' 或 ')}`;
 }
