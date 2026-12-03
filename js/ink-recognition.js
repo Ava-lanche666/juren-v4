@@ -1,5 +1,6 @@
 import { features } from './vendor/ink2latex/features.js';
 import { split_lines } from './vendor/ink2latex/photo.js';
+import { refineTwoAndZ } from './ink-two-z.js?v=67';
 
 const functions = /(^|[^a-z\\])(arcsin|arccos|arctan|sinh|cosh|tanh|lim|sin|cos|tan|log|exp|ln)(?![a-z])/gi;
 
@@ -55,10 +56,12 @@ export async function readInkOptions(ort,encoder,decoder,labels,strokes,{width=3
   for(const line of lines) {
     const options=await readLine(ort,encoder,decoder,labels,line,width);
     if(!options.length) throw Error('算式没有可靠识别结果，请重试或分段写。');
-    output.push(options);
+    output.push(refineTwoAndZ([...new Set(options)], line));
   }
-  if(output.length===1) return [...new Set(output[0])];
-  return [output.map(options=>options[0]).join('\n')];
+  const primary = output.map(options=>options[0]);
+  const alternatives = output.flatMap((options,row) => options.slice(1).map(option =>
+    primary.map((line,index) => index === row ? option : line).join('\n')));
+  return [...new Set([primary.join('\n'),...alternatives])].slice(0,6);
 }
 
 export async function readInk(...params) { return (await readInkOptions(...params))[0]; }

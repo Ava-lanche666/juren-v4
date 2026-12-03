@@ -1,9 +1,10 @@
-import { localMath } from './local-math.js?v=66';
-import { useInkModel } from './ink-client.js?v=61';
+import { localMath } from './local-math.js?v=67';
+import { useInkModel } from './ink-client.js?v=67';
 import { recognizeStructuredInk } from './structured-ink.js?v=66';
 import { hasEquation } from './equation-input.js?v=66';
 import { eraseStrokes } from './ink-eraser.js?v=66';
 import { bindArchiveExtraction } from './archive-ui.js?v=66';
+import { editableMath, showCalculatorMath } from './calculator-display.js?v=67';
 
 const functions = {sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,sqrt:Math.sqrt,cbrt:Math.cbrt,ln:Math.log,log:Math.log10,exp:Math.exp,abs:Math.abs,floor:Math.floor,ceil:Math.ceil};
 export function normalizeMath(expression) {
@@ -264,7 +265,11 @@ function save(blob, filename) {
 const calculatorHTML = `
   <form class="study-form calc-workspace" id="studyCalc">
     <div class="calc-screen">
-      <label class="field"><span>算式</span><textarea name="expression" rows="1" maxlength="600" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="例如 2x+3=7 或 sin(π/6)"></textarea></label>
+      <div class="field">
+        <label for="calc-expression">算式</label>
+        <textarea id="calc-expression" name="expression" rows="1" maxlength="600" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="例如 2x+3=7 或 sin(π/6)"></textarea>
+        <button class="calc-formula" type="button" data-calc-formula hidden><span></span><small>编辑</small></button>
+      </div>
       <output class="study-result" aria-live="polite">待计算</output>
     </div>
     <div class="calc-mode-bar">
@@ -277,14 +282,13 @@ const calculatorHTML = `
     <section id="calcInk" class="calc-ink" hidden>
       <canvas width="960" height="640" aria-label="手写算式画板"></canvas>
       <div class="calc-ink-actions">
-        <button class="btn btn--soft" type="button" data-ink-eraser aria-pressed="false">橡皮擦</button>
+        <button class="btn btn--soft" type="button" data-ink-eraser aria-label="橡皮擦" aria-pressed="false">橡皮擦</button>
         <button class="btn btn--ghost" type="button" data-ink-undo disabled>撤销</button>
         <button class="btn btn--ghost" type="button" data-ink-clear disabled>清空</button>
         <button class="btn btn--soft" type="button" data-ink-read>识别</button>
         <button class="btn btn--primary" type="button" data-ink-calculate>计算</button>
       </div>
       <p class="study-status calc-ink-status" role="status">写完后点「识别」，核对算式或方程再计算。</p>
-      <div class="ink-preview math-preview" data-ink-preview hidden></div>
       <div class="ink-candidates" data-ink-candidates></div>
       <details class="calc-examples"><summary>手写帮助</summary><p>手写可识别分数、上标和根式。写上等号可解一元一次、二次方程；联立一次方程每行写一个。橡皮擦划到哪一笔就擦掉哪一笔，再点一次可继续书写。首次使用需下载约 50 MB 的模型与运行组件，笔迹在本机识别。模型 <a href="https://github.com/aburousan/ink2latex" target="_blank" rel="noopener">ink2latex</a>（Kazi Abu Rousan，基于 Google MathWriting，权重 <a href="./js/vendor/ink2latex/WEIGHTS_LICENSE.md" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>）。</p></details>
     </section>
@@ -300,7 +304,7 @@ const calculatorHTML = `
     </section>
   </form>`;
 
-function enableHandwriting(form) {
+function enableHandwriting(form, presentDraft) {
   const panel = form.querySelector('#calcInk');
   const canvas = panel.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -311,7 +315,6 @@ function enableHandwriting(form) {
   const undo = panel.querySelector('[data-ink-undo]');
   const clear = panel.querySelector('[data-ink-clear]');
   const candidates = panel.querySelector('[data-ink-candidates]');
-  const preview = panel.querySelector('[data-ink-preview]');
   const input = form.elements.expression;
   let strokes = [];
   const history = [];
@@ -330,6 +333,8 @@ function enableHandwriting(form) {
     if (active) return;
     const enabled = eraser.getAttribute('aria-pressed') !== 'true';
     eraser.setAttribute('aria-pressed', String(enabled));
+    eraser.textContent = enabled ? '退出擦除' : '橡皮擦';
+    panel.classList.toggle('is-erasing',enabled);
     status.textContent = enabled ? '用橡皮擦碰到笔画即可整笔擦除。' : '已切回书写。';
   });
   function remember(previous) {
@@ -383,7 +388,6 @@ function enableHandwriting(form) {
     input.dispatchEvent(new Event('input', {bubbles:true}));
     recognizedRevision = -1;
     manualDraft = false;
-    preview.hidden = true;
     candidates.replaceChildren();
     status.textContent = '笔迹有改动，请识别后再计算。';
   }
@@ -443,7 +447,6 @@ function enableHandwriting(form) {
     paint();
   });
   input.addEventListener('input', () => {
-    preview.hidden = true;
     draftRevision++;
     manualDraft = true;
     solve.textContent = hasEquation(input.value) ? '求解' : '计算';
@@ -465,17 +468,13 @@ function enableHandwriting(form) {
       recognizedRevision = submitted;
       manualDraft = false;
 
-      const previewRequest = ++draftRevision;
-      import('./question-image.js?v=55').then(module => module.loadMathRenderer()).then(katex => {
-        if (draftRevision !== previewRequest || !form.isConnected) return;
-        const lines = draft.split('\n').map(line => katex.renderToString(line,{trust:false,throwOnError:true,displayMode:true}));
-        preview.innerHTML = lines.join('');
-        preview.hidden = false;
-      }).catch(() => {});
+      presentDraft();
+      for (const button of candidates.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(button.dataset.draft === draft));
+      }
       return true;
     }
     candidates.replaceChildren();
-    preview.hidden = true;
 
     busy = true;
     paint();
@@ -486,18 +485,29 @@ function enableHandwriting(form) {
       if (!form.isConnected || submitted !== revision || draftAtSubmit !== draftRevision) return;
       if (!applyDraft(latex)) return;
       status.textContent = '已填入识别稿。请核对等号、分数线和指数。';
-      const comparable = value => normalizeMath(value).replace(/\s+/g,'');
-      const used = new Set([comparable(latex)]);
-      for (const option of [...alternatives,quick].filter(Boolean)) {
+      const comparable = value => normalizeMath(value).replace(/\s+/g,'').replaceAll('Z','z');
+      const used = new Set();
+      const options = [latex,...alternatives,quick].filter(option => {
+        if (!option) return false;
         const normalized = comparable(option);
-        if (used.has(normalized)) continue;
+        if (used.has(normalized)) return false;
         used.add(normalized);
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn btn--soft';
-        button.textContent = '备选 · ' + option;
-        button.addEventListener('click', () => applyDraft(option));
-        candidates.append(button);
+        return true;
+      });
+      if (options.length > 1) {
+        for (const option of options) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'btn btn--soft';
+          button.dataset.draft = option;
+          button.setAttribute('aria-pressed', String(option === latex));
+          button.addEventListener('click', () => applyDraft(option));
+          candidates.append(button);
+          showCalculatorMath(button,option);
+        }
+        if (options.some(option => option.replace(/[2z]/gi,'#') === latex.replace(/[2z]/gi,'#') && option !== latex)) {
+          status.textContent = '请核对 2 和 z，可直接点选下方算式。';
+        }
       }
     } catch (error) {
       if (submitted !== revision || draftAtSubmit !== draftRevision || !form.isConnected) return;
@@ -548,6 +558,21 @@ export function openStudyTool(openSheet, kind) {
   });
   if (isCalc) {
     const form = document.querySelector('#studyCalc'), input = form.elements.expression, output = form.querySelector('output');
+    const formula = form.querySelector('[data-calc-formula]');
+    const formulaText = formula.querySelector('span');
+    function presentDraft() {
+      formula.hidden = !input.value.trim();
+      input.hidden = !formula.hidden;
+      if (!formula.hidden) showCalculatorMath(formulaText,input.value);
+    }
+    formula.addEventListener('click', () => {
+      formula.hidden = true;
+      input.hidden = false;
+      const readable = editableMath(input.value);
+      if (readable.length <= input.maxLength) input.value = readable;
+      input.focus();
+    });
+    input.addEventListener('blur', presentDraft);
     form.addEventListener('click', event => {
       const item = event.target.closest('[data-key]')?.dataset.key;
       if (!item) return;
@@ -557,8 +582,10 @@ export function openStudyTool(openSheet, kind) {
       else if (key === '⌫') input.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
       else if (input.value.length - (end - start) + key.length <= input.maxLength) input.setRangeText(key, start, end, 'end');
       input.dispatchEvent(new Event('input', {bubbles:true}));
+      presentDraft();
     });
-    const canSubmit = enableHandwriting(form);
+    input.addEventListener('input', () => { if (input.hidden) presentDraft(); });
+    const canSubmit = enableHandwriting(form,presentDraft);
     input.addEventListener('keydown', event => {
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
     });
@@ -574,14 +601,15 @@ export function openStudyTool(openSheet, kind) {
       if (!source.trim()) { output.textContent = '请输入算式'; return; }
       const degrees = form.elements.angle.value === 'deg';
       const previous = source;
+      presentDraft();
       const equation = hasEquation(source);
       try {
-        if (!equation) { output.textContent = String(calculate(source, degrees)); return; }
+        if (!equation) { showCalculatorMath(output,String(calculate(source, degrees)),{result:true}); return; }
       } catch { /* Try the symbolic worker. */ }
       output.textContent = equation ? '正在解方程…' : '正在计算…';
       try {
         const result = await localMath({operation:equation ? 'calculator-equation' : 'numeric',source,degrees});
-        if (job === calculation && input.value === previous && form.isConnected) output.textContent = result;
+        if (job === calculation && input.value === previous && form.isConnected) showCalculatorMath(output,result,{result:true});
       } catch (error) {
         if (job !== calculation || input.value !== previous || !form.isConnected) return;
         const message = error?.message || '';

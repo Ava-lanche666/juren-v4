@@ -1,5 +1,5 @@
 import nerdamer from './vendor/nerdamer.mjs';
-import { normalizeMath, calculate } from './study-tools.js?v=66';
+import { normalizeMath, calculate } from './study-tools.js?v=67';
 import { solveCalculatorEquation } from './calculator-equations.js?v=66';
 
 const variableNames = new Set(['x','y','z','t','a','b','c','n','m','k','u','v','w','s','r','i','e','pi']);

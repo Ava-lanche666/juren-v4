@@ -1,5 +1,5 @@
 import * as ort from './vendor/ink2latex/ort.wasm.min.mjs';
-import { readInkOptions } from './ink-recognition.js?v=61';
+import { readInkOptions } from './ink-recognition.js?v=67';
 
 const modelRoot = 'https://aburousan.github.io/ink2latex/models/';
 const modelMirror = 'https://raw.githubusercontent.com/aburousan/ink2latex/9c7e01ecc67e8d3d8c52542e63f1ba4a99b4fdaa/demo/models/';

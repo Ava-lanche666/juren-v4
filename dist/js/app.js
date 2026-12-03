@@ -5,7 +5,7 @@ import { makeDayPlans } from './day-plan.js?v=61';
 
 import { bindMusicDock } from './music-dock.js?v=62';
 import { bindDockLens } from './dock-lens.js?v=65';
-import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=66';
+import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=67';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
@@ -15,7 +15,7 @@ import {
   addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
-import * as ai from './ai.js?v=66';
+import * as ai from './ai.js?v=67';
 import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath } from './question-image.js?v=55';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 

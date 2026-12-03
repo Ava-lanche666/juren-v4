@@ -339,3 +339,22 @@ body:has(#sheet[open]) :is(.music-disc,.music-panel) { visibility:hidden; pointe
 .archive-pane li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; border-top:1px solid var(--line); }
 .archive-pane li span { min-width:0; overflow-wrap:anywhere; }
 .archive-pane li button { flex:none; }
+
+.calc-screen textarea[hidden], .calc-formula[hidden] { display:none; }
+.calc-formula {
+  width:100%; min-height:44px; padding:5px 10px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  border:1px solid var(--line-strong); border-radius:var(--r-sm); background:var(--surface);
+  color:var(--ink); text-align:left; font:inherit;
+}
+.calc-formula > span { min-width:0; overflow:auto; }
+.calc-formula small { flex:none; color:var(--ink-2); }
+.calc-math-line { display:block; white-space:nowrap; }
+.calc-screen .study-result { font-family:var(--sans); overflow-x:auto; }
+.calc-workspace .katex { font-size:1.08em; }
+.ink-candidates .btn[aria-pressed="true"] { border-color:var(--gold); }
+.calc-mode-bar .field > span { white-space:nowrap; }
+.calc-ink .calc-ink-actions [data-ink-eraser][aria-pressed="true"] {
+  color:var(--ui-primary-ink,#fff); background:var(--ui-primary,#92435e);
+  border-color:var(--ui-primary,#92435e); font-weight:700;
+}
+.calc-ink.is-erasing canvas { border-color:var(--ui-primary,#92435e); outline:2px solid var(--ui-primary,#92435e); outline-offset:-2px; cursor:cell; }

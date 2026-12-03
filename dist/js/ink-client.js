@@ -10,7 +10,7 @@ function reset(error) {
 export function useInkModel(strokes) {
   return new Promise((resolve, reject) => {
     if (!worker) {
-      worker = new Worker(new URL('./ink-worker.js?v=61', import.meta.url), {type:'module'});
+      worker = new Worker(new URL('./ink-worker.js?v=67', import.meta.url), {type:'module'});
       worker.onerror = () => reset(Error('本机公式模型加载失败。'));
       worker.onmessage = ({data}) => pending.get(data.id)?.finish(data.error && Error(data.error), data.drafts);
     }
