@@ -1,4 +1,5 @@
-import { localMath, mathRequest } from './local-math.js?v=69';
+import { coachReply, recentUserMessages } from './coach-local.js?v=72';
+import { localMath, mathRequest } from './local-math.js?v=72';
 import { makeDayPlans, planText } from './day-plan.js?v=61';
 import { parseScheduleText } from './parser.js';
 
@@ -242,6 +243,8 @@ export function analyzeLocally(payload, state) {
 
 export function localChatReply(message, state) {
   const text = String(message || '');
+  const enhanced = coachReply(text,state);
+  if (enhanced) return enhanced;
   const tags = detectTags({ text });
   const due = (state.questions || []).filter((q) => q.nextReview && q.nextReview <= new Date().toISOString().slice(0, 10));
   if (/错题|不会|做错|卡住/.test(text)) {
@@ -269,7 +272,7 @@ export function localChatReply(message, state) {
     return [
       '复习不要按章节平均用力，按"错题密度"分配时间。',
       '',
-      `你目前的高频薄弱点是「${tags[0]}」。建议今天先做 2 道同类题，明天再做 1 道变式，第三天口头讲一遍解题思路。`,
+      `建议优先处理到期错题（${due.length} 道），再根据实际错题标签安排同类题。今天做 2 道，明天做 1 道变式，第三天口头复述思路。`,
       '需要的话，把具体题目贴给我，我可以帮你拆步骤。',
     ].join('\n');
   }
@@ -516,28 +519,50 @@ export async function chatWithDirect(message, state, settings = {}) {
   return data?.choices?.[0]?.message?.content || data?.content || '';
 }
 
-export async function chat(message, state, settings = {}) {
-  if (settings.aiMode !== 'server' && settings.aiMode !== 'direct') {
-    const request = mathRequest(message);
-    if (request) {
-      try { return {text:'算式：' + request.source + '\n\n结果：' + await localMath(request), engine:'local-math'}; }
-      catch (error) { return {text:'本机计算未完成：' + error.message, engine:'local-math'}; }
+async function localConversation(message,state) {
+  const text = String(message || '').normalize('NFKC').trim();
+  const prior = recentUserMessages(text,state);
+  let request = mathRequest(text);
+  if (!request && /^(?:那|再|接着|继续|把它|对它)?(?:求导|求积分|积分|因式分解|展开|化简|解方程)[吧呢。？?]*$/.test(text)) {
+    const command = text.match(/求导|求积分|积分|因式分解|展开|化简|解方程/)?.[0];
+    for (const old of [...prior].reverse()) {
+      const previous = mathRequest(old);
+      if (previous) { request = {...previous,operation:mathRequest((command==='积分'?'求积分':command)+' x').operation}; break; }
     }
   }
+  if (request) {
+    try {
+      const result = await localMath(request);
+      const steps = {
+        derivative:'先识别函数结构，再用求导规则。可把结果代入具体点检查。',
+        integral:'不定积分需加任意常数 C。可对所得原函数求导，检查是否回到被积函数。',
+        solve:'将结果代回原方程，检查定义域及是否存在增根。',
+        factor:'将因式重新展开，可检查是否与原式一致。',
+        expand:'将各项相乘并合并同类项。',
+        numeric:'结果由本地符号计算引擎给出。'
+      };
+      return {text:'算式：'+request.source+'\n\n结果：'+result+'\n\n'+(steps[request.operation]||''),engine:'local-math'};
+    } catch(error) {
+      return {text:'本机计算未完成：'+error.message+'\n可以检查括号、变量、运算符，或把复杂算式拆成几步。',engine:'local-math'};
+    }
+  }
+  return {text:localChatReply(text,state),engine:'local'};
+}
+
+export async function chat(message,state,settings={}) {
   if (settings.aiMode === 'server' || settings.aiMode === 'direct') {
     try {
       const text = settings.aiMode === 'direct'
-        ? await chatWithDirect(message, state, settings)
-        : await chatWithServer(message, state, settings);
-      return { text, engine: settings.aiMode };
-    } catch (err) {
-      return {
-        text: `${localChatReply(message, state)}\n\n（模型暂时不可用：${err.message}，以上为本地回复。）`,
-        engine: 'local-fallback',
-      };
+        ? await chatWithDirect(message,state,settings)
+        : await chatWithServer(message,state,settings);
+      if (!text?.trim()) throw Error('模型返回空内容');
+      return {text,engine:settings.aiMode};
+    } catch(err) {
+      const fallback = await localConversation(message,state);
+      return {text:fallback.text+'\n\n（模型暂时不可用，以上为本地回复。）',engine:'local-fallback'};
     }
   }
-  return { text: localChatReply(message, state), engine: 'local' };
+  return localConversation(message,state);
 }
 
 export async function extractTextFromImage(dataUrl) {

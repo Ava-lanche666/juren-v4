@@ -5,7 +5,7 @@ import { makeDayPlans } from './day-plan.js?v=61';
 
 import { bindMusicDock } from './music-dock.js?v=71';
 import { bindDockLens } from './dock-lens.js?v=65';
-import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=71';
+import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=72';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
@@ -15,7 +15,7 @@ import {
   addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
-import * as ai from './ai.js?v=69';
+import * as ai from './ai.js?v=72';
 import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath } from './question-image.js?v=55';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 
@@ -1388,7 +1388,7 @@ function coachHTML() {
             <span class="coach-avatar coach-avatar-art" aria-hidden="true"></span>
             <div class="chat-head-info">
               <b>聚仁教练</b>
-              <small><i class="status-dot"></i>${isServer ? `模型网关 · ${esc(state.profile.settings.aiModel || '默认模型')}` : isDirect ? `自己的 API · ${esc(state.profile.settings.aiModel || '模型')}` : '本地推演 · 数据不出设备'}</small>
+              <small><i class="status-dot"></i>${isServer ? `模型网关 · ${esc(state.profile.settings.aiModel || '默认模型')}` : isDirect ? `自己的 API · ${esc(state.profile.settings.aiModel || '模型')}` : '增强本地教练 · 数据不出设备'}</small>
             </div>
             <span class="pill ${isServer ? 'pill--server' : 'pill--local'}">${isServer ? 'API' : isDirect ? 'DIRECT' : 'LOCAL'}</span>
           </div>
@@ -2063,7 +2063,7 @@ function settingsHTML() {
 
         <section class="settings-card">
           <h3>AI 引擎</h3>
-          <p>默认本地推演，完全离线；也可以填写自己的 API Key，或使用服务器网关。</p>
+          <p>默认增强本地教练，支持近期上下文与离线知识；也可以填写自己的 API Key，或使用服务器网关。</p>
           <div class="settings-section">
             <div class="settings-row" style="padding-top:0">
               <div class="settings-row-info"><b>当前引擎</b><small>${isDirect ? '浏览器直连模型服务，Key 加密存本机' : isServer ? '经由 /api/llm 网关，浏览器不接触 Key' : '规则 + 知识库推演，无外部请求'}</small></div>
@@ -2072,7 +2072,7 @@ function settingsHTML() {
               </span>
             </div>
             <div class="radio-row radio-row--3">
-              <label class="radio-card"><input type="radio" name="aiMode" value="local" ${!isServer && !isDirect ? 'checked' : ''}><b>本地推演</b><small>隐私最好，无网可用</small></label>
+              <label class="radio-card"><input type="radio" name="aiMode" value="local" ${!isServer && !isDirect ? 'checked' : ''}><b>增强本地教练</b><small>离线知识、符号计算和近期上下文</small></label>
               <label class="radio-card"><input type="radio" name="aiMode" value="direct" ${isDirect ? 'checked' : ''}><b>自己的 API</b><small>填 Key，直连模型</small></label>
               <label class="radio-card"><input type="radio" name="aiMode" value="server" ${isServer ? 'checked' : ''}><b>服务器网关</b><small>由部署者配置 Key</small></label>
             </div>

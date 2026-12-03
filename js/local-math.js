@@ -15,14 +15,25 @@ export function localMath(request) {
 }
 
 export function mathRequest(message) {
-  const input = message.trim().replace(/[？?。]+$/g,'').trim();
-  const command = /^(?:请|帮我)?(?:计算|算一下|求导|求(?:不定)?积分|因式分解|展开|化简|解方程)\s*[：:]?\s*/.exec(input);
-  if (!command && (/[\u3400-\u9fff]/.test(input) || !/[0-9)]\s*[-+×*/÷^=]|\\(?:int|frac|sqrt)|\b(?:sin|cos|sqrt)\(/.test(input))) return null;
-  const word = command?.[0] || '';
-  const operation = /求导/.test(word) ? 'derivative' : /积分/.test(word) ? 'integral' :
-    /因式/.test(word) ? 'factor' : /展开/.test(word) ? 'expand' : /解方程/.test(word) ? 'solve' : 'numeric';
-  const source = input.slice(word.length).replace(/^对\s*([a-z])\s*[:：]\s*/,'').trim();
-  const variable = input.slice(word.length).match(/^对\s*([a-z])\s*[:：]/)?.[1] ||
-    (source.match(/\b(?:x|y|z|t)\b/)?.[0] || 'x');
-  return source ? { operation, source, variable } : null;
+  const input = String(message||'').normalize('NFKC').trim().replace(/[？?。]+$/g,'').trim();
+  if (!input || input.length>600) return null;
+  let source=input,operation='numeric',variable='x', explicit=false;
+  const command=/^(?:(?:请(?:你)?|帮我|麻烦你|给我)\s*)*(计算(?:一下)?|算一下|求导(?:数)?|求(?:不定)?积分|因式分解|展开|化简|解(?:这个|一元二次|一元一次)?方程)\s*[:：]?\s*/.exec(input);
+  const suffix=/\s*(?:的)?(导数|不定积分|原函数|因式分解|展开式|值|解)\s*$/.exec(input);
+  const op = word => /导/.test(word)?'derivative':/积分|原函数/.test(word)?'integral':/因式/.test(word)?'factor':/展开/.test(word)?'expand':/解/.test(word)?'solve':'numeric';
+  if(command){explicit=true;operation=op(command[1]);source=input.slice(command[0].length);}
+  else if(suffix){explicit=true;operation=op(suffix[1]);source=input.slice(0,suffix.index).replace(/^求\s*/,'');}
+  else if(/^求\s*(?=[a-z0-9(\\√])/i.test(input)){explicit=true;source=input.replace(/^求\s*/,'');}
+  const leading=/^对\s*([a-z])\s*[:：]\s*/.exec(source);
+  const trailing=/\s*(?:对|关于)\s*([a-z])\s*(?:求导|积分)?$/.exec(source);
+  if(leading){variable=leading[1];source=source.slice(leading[0].length);}
+  if(trailing){variable=trailing[1];source=source.slice(0,trailing.index);}
+  source=source.trim().replace(/^(?:f|y)\s*\(\s*([a-z])\s*\)\s*=\s*/i,(_,v)=>{variable=v;return '';});
+  if(!leading&&!trailing)variable=source.match(/(?:^|[^a-zA-Z])([xyzt])(?=[^a-zA-Z]|$)/)?.[1]||variable;
+  if(!source || /[\u3400-\u9fff]/.test(source))return null;
+  if(!explicit&&!/[0-9a-z)]\s*[-+×*/÷^=]|\\(?:int|frac|sqrt)|\b(?:sin|cos|sqrt|log)\(/i.test(source))return null;
+  if(!/[\d]|[xyzt]|\\(?:int|frac|sqrt)|\b(?:sin|cos|sqrt|log|exp)\(/.test(source))return null;
+  if(!/^[\x20-\x7e\n\tπ∞√∫−×÷²³⁴]+$/.test(source))return null;
+  if(operation==='solve'&&source.includes('\n'))operation='calculator-equation';
+  return {operation,source,variable};
 }

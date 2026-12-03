@@ -1,4 +1,4 @@
-import { localMath } from './local-math.js?v=69';
+import { localMath } from './local-math.js?v=72';
 import { useInkModel } from './ink-client.js?v=67';
 import { recognizeStructuredInk } from './structured-ink.js?v=66';
 import { hasEquation } from './equation-input.js?v=66';
