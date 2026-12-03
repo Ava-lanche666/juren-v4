@@ -290,7 +290,7 @@ body:has(#sheet[open]) :is(.music-disc,.music-panel) { visibility:hidden; pointe
   --theme-hero-end:hsl(var(--wall-h,215) var(--wall-s,26%) 20%);
 }
 :root[data-theme="custom"] body {
-  background:linear-gradient(hsl(var(--wall-h,215) var(--wall-s,26%) 96% / var(--wall-opacity,.45)),hsl(var(--wall-h,215) var(--wall-s,26%) 96% / .71)),var(--custom-wallpaper,none) center / cover no-repeat fixed,var(--paper);
+  background:linear-gradient(hsl(var(--wall-h,215) var(--wall-s,26%) 96% / var(--wall-opacity,.45)),hsl(var(--wall-h,215) var(--wall-s,26%) 96% / var(--wall-opacity,.45))),var(--custom-wallpaper,none) center / cover no-repeat fixed,var(--paper);
 }
 :root[data-theme="custom"] .theme-preview--custom {
   background:linear-gradient(120deg,hsl(var(--wall-h,215) var(--wall-s,26%) 72% / .25),hsl(var(--wall-h,215) var(--wall-s,26%) 52% / .6)),var(--custom-wallpaper,none) center / cover,var(--surface);
@@ -327,3 +327,29 @@ body:has(#sheet[open]) :is(.music-disc,.music-panel) { visibility:hidden; pointe
   .calc-screen textarea { font-size:17px; }
   .calc-workspace .study-result { font-size:max(19px,calc(21px * var(--user-font-scale))); }
 }
+
+/* Keep the handwriting controls next to the board, including on short viewports. */
+.calc-ink-actions { position:sticky; bottom:0; z-index:3; padding-block:4px; background:var(--surface); }
+@media (max-width:760px) {
+  #sheet:has(.calc-workspace) { width:100%; max-height:96dvh; }
+  #sheet:has(.calc-workspace) .sheet-body { max-height:calc(96dvh - 64px); }
+  .calc-ink canvas { height:clamp(94px, 30dvh, 300px); }
+  .calc-ink-actions .btn { min-height:44px; }
+  .calc-screen { padding:5px 8px; }
+  .calc-ink:not([hidden]) { gap:6px; }
+}
+
+:root[data-theme="custom"][data-wall-tone="dark"] {
+  --paper:hsl(var(--wall-h,215) 22% 10%); --paper-2:hsl(var(--wall-h,215) 20% 13%);
+  --surface:hsl(var(--wall-h,215) 20% 15%); --surface-2:hsl(var(--wall-h,215) 20% 20%);
+  --ink:hsl(var(--wall-h,215) 20% 96%); --ink-2:hsl(var(--wall-h,215) 20% 84%); --ink-3:hsl(var(--wall-h,215) 20% 73%);
+  --line:hsl(var(--wall-h,215) 20% 32%); --line-soft:hsl(var(--wall-h,215) 20% 24%); --line-strong:hsl(var(--wall-h,215) 20% 45%);
+  --glass-surface:hsl(var(--wall-h,215) 20% 15% / .94); --glass-soft:hsl(var(--wall-h,215) 20% 18% / .92);
+  --glass-dock:hsl(var(--wall-h,215) 20% 14% / .90);
+  --gold:hsl(var(--wall-h,215) 75% 78%); --gold-2:hsl(var(--wall-h,215) 26% 24%);
+}
+:root[data-theme="custom"][data-wall-tone="dark"] body {
+  background:linear-gradient(hsl(var(--wall-h,215) 22% 8% / var(--wall-opacity,.45)),hsl(var(--wall-h,215) 22% 8% / var(--wall-opacity,.45))),
+    var(--custom-wallpaper,none) center / cover no-repeat fixed,var(--paper);
+}
+:root[data-theme="custom"][data-wall-tone="dark"] .btn--primary { color:var(--paper); }

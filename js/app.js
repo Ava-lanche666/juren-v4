@@ -4,17 +4,17 @@ import { makeDayPlans } from './day-plan.js?v=61';
  */
 
 import { bindMusicDock } from './music-dock.js?v=62';
-import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=62';
+import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=63';
 import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
-import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=62';
+import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
 import * as remember from './remember.js';
 import { icon, weatherMeta, weatherIcon, weatherTip } from './icons.js';
 import {
   addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
-import * as ai from './ai.js?v=61';
+import * as ai from './ai.js?v=63';
 import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath } from './question-image.js?v=55';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 
@@ -1097,6 +1097,7 @@ function timelineHTML() {
   const deadlines = weekEvents.filter((e) => e.category === 'deadline').length;
   const conflicts = findConflicts(weekEvents);
   const isCurrentWeek = toISODate(startOfWeek(new Date())) === startISO;
+  const selectedDate = days.some(d => toISODate(d) === ui.selectedDay) ? ui.selectedDay : (isCurrentWeek ? todayISO() : startISO);
   const todayLoad = loadOfDay(todayISO());
   const todayWeather = weatherFor(state.weather, todayISO());
   const twMeta = weatherMeta(todayWeather.code);
@@ -1229,8 +1230,8 @@ function timelineHTML() {
         ${days.map((day) => {
           const iso = toISODate(day);
           const count = weekEvents.filter((event) => event.date === iso).length;
-          const selected = ui.selectedDay === iso || (!days.some((d) => toISODate(d) === ui.selectedDay) && iso === (isCurrentWeek ? todayISO() : startISO));
-          return `<button class="week-day ${isToday(iso) ? 'is-today' : ''} ${selected ? 'is-selected' : ''}" data-action="jump-day" data-date="${iso}" type="button" aria-pressed="${selected}" aria-label="${weekdayCN(day)} ${day.getMonth() + 1}月${day.getDate()}日，${count ? `${count}项日程` : '暂无日程'}">
+          const selected = selectedDate === iso;
+          return `<button class="week-day ${isToday(iso) ? 'is-today' : ''} ${selected ? 'is-selected' : ''}" data-action="jump-day" data-date="${iso}" type="button" aria-pressed="${selected}" ${isToday(iso) ? 'aria-current="date"' : ''} aria-label="${weekdayCN(day)} ${day.getMonth() + 1}月${day.getDate()}日，${count ? `${count}项日程` : '暂无日程'}">
             <span class="week-day-name">${weekdayCN(day)}</span><b>${day.getDate()}</b><span class="week-day-count">${count ? `${count} 件` : '留白'}</span>
           </button>`;
         }).join('')}
@@ -1240,7 +1241,7 @@ function timelineHTML() {
         <div class="tl-scroll">
           <div class="tl-inner">
             ${timelineAxisHTML(start)}
-            ${days.map((d, i) => timelineLaneHTML(d, i, conflicts)).join('')}
+            ${days.map((d, i) => timelineLaneHTML(d, i, conflicts, selectedDate)).join('')}
           </div>
         </div>
         <div class="timeline-foot">
@@ -1285,7 +1286,7 @@ function timelineAxisHTML(start) {
   return `<div class="tl-axis"><div class="tl-gutter">${start.getMonth() + 1} 月 / 时</div><div class="tl-hours">${labels.join('')}</div></div>`;
 }
 
-function timelineLaneHTML(day, index, conflicts) {
+function timelineLaneHTML(day, index, conflicts, selectedDate) {
   const iso = toISODate(day);
   const dayEvents = state.events.filter((e) => e.date === iso);
   const { events, columns } = layoutDay(dayEvents);
@@ -1314,7 +1315,7 @@ function timelineLaneHTML(day, index, conflicts) {
       : `--left:${left}%;--width:${width}%;--col:${ev._col}`;
     const importance = ev.importance || 'normal';
     return `<button class="tl-event tl-event--${esc(ev.category)} imp-${esc(importance)} ${isConflict ? 'is-conflict' : ''} ${ev.done ? 'is-done' : ''} ${isShort ? 'is-short' : ''} ${isCompact ? 'is-compact' : ''} ${isLate ? 'is-late' : ''}"
-      style="${posStyle}"
+      style="${posStyle};--event-tone:${CATEGORY_TONE[ev.category] || CATEGORY_TONE.personal}"
       data-action="open-event" data-id="${esc(ev.id)}"
       title="${esc(`${ev.start}–${ev.end} ${ev.title}${ev.location ? ` @ ${ev.location}` : ''}${importance !== 'normal' ? ` · ${IMPORTANCE[importance]?.label}` : ''}`)}"
       aria-label="${esc(`${ev.title}，${ev.start} 到 ${ev.end}${ev.location ? `，地点 ${ev.location}` : ''}`)}">
@@ -1333,9 +1334,9 @@ function timelineLaneHTML(day, index, conflicts) {
     : '';
 
   return `
-    <div class="tl-lane ${today ? 'is-today' : ''} ${weekend ? 'is-weekend' : ''}" style="--i:${index};--lane-h:${laneH}px" data-date="${iso}">
+    <div class="tl-lane ${iso === selectedDate ? 'is-selected' : ''} ${today ? 'is-today' : ''} ${weekend ? 'is-weekend' : ''}" style="--i:${index};--lane-h:${laneH}px" data-date="${iso}">
       <div class="lane-gutter">
-        <div class="lane-date"><span class="dow">${weekdayCN(day)}</span><span class="num">${String(day.getDate()).padStart(2, '0')}</span></div>
+        <div class="lane-date"><span class="dow">${weekdayCN(day)}</span><span class="num">${String(day.getDate()).padStart(2, '0')}</span>${today ? '<span class="lane-today">今天</span>' : ''}</div>
         <span class="lane-weather">${weatherIcon(w.code, 14)} ${w.max}°</span>
         <div class="lane-meta">
           <span class="mini-dot"></span>${dayEvents.length ? `${dayEvents.length} 件` : '留白'}
@@ -2941,9 +2942,10 @@ async function handleAction(action, ds = {}, el = null) {
         button.classList.toggle('is-selected', selected);
         button.setAttribute('aria-pressed', String(selected));
       });
+      $$('.tl-lane').forEach(row => row.classList.toggle('is-selected', row.dataset.date === ds.date));
       const mobile = window.matchMedia('(max-width: 760px)').matches;
       const lane = $(`${mobile ? '.agenda-day' : '.tl-lane'}[data-date="${ds.date}"]`);
-      lane?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      lane?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center', inline: 'nearest' });
       break;
     }
     case 'add-event-day':

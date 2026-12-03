@@ -159,3 +159,78 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme] :is(.metric-card,.q-card,.settings-card,.theme-option) { transition-duration: 0s; }
 }
+
+/* Three related materials: thin floating navigation, denser reading cards,
+   and a near-opaque sheet above the dimmed background. */
+:root[data-theme] {
+  --liquid-rim:color-mix(in srgb, white 70%, transparent);
+  --liquid-shade:color-mix(in srgb, var(--ink) 11%, transparent);
+  --liquid-line:color-mix(in srgb, var(--glass-edge) 72%, var(--line-strong));
+  --liquid-light:radial-gradient(ellipse 76% 82% at 4% -20%, var(--glass-inner), transparent 77%);
+  --liquid-tint:linear-gradient(155deg,transparent 52%,rgba(var(--glass-accent),.09));
+  --liquid-lift:inset 0 1px var(--liquid-rim), inset 0 -1px var(--liquid-shade), 0 10px 25px var(--liquid-shade);
+}
+:root:is([data-theme="night"],[data-theme="graphite"],[data-theme="custom"][data-wall-tone="dark"]) {
+  --liquid-rim:rgba(255,255,255,.19);
+  --liquid-shade:rgba(0,0,0,.33);
+  --liquid-line:rgba(221,236,255,.19);
+}
+:root[data-theme] :is(.topbar,.bottom-nav,.sidebar,.music-disc) {
+  background:var(--liquid-light),var(--liquid-tint),color-mix(in srgb,var(--glass-dock) 85%,var(--surface));
+  border-color:var(--liquid-line);
+  box-shadow:var(--liquid-lift);
+  -webkit-backdrop-filter:blur(26px) saturate(155%); backdrop-filter:blur(26px) saturate(155%);
+}
+:root[data-theme] .sidebar { box-shadow:inset -1px 0 var(--liquid-rim), 6px 0 22px var(--liquid-shade); }
+:root[data-theme] :is(.bottom-item,.nav-item).is-active {
+  background:var(--liquid-light),color-mix(in srgb,var(--surface) 77%,var(--gold));
+  color:var(--ink);
+  box-shadow:inset 0 1px var(--liquid-rim), inset 0 0 0 1px var(--liquid-line), 0 3px 10px var(--liquid-shade);
+}
+:root[data-theme] :is(.metric-card,.q-card,.settings-card,.chat-panel,.profile-panel,.agenda-day,.study-launcher,.auth-card,.motivation-quote) {
+  background:var(--liquid-light),var(--liquid-tint),color-mix(in srgb,var(--glass-surface) 62%,var(--surface));
+  border-color:var(--liquid-line);
+  box-shadow:inset 0 1px var(--liquid-rim),0 9px 24px var(--liquid-shade);
+}
+:root[data-theme] :is(.sheet,.document-tool-inner,.music-panel) {
+  background:var(--liquid-light),color-mix(in srgb,var(--glass-surface) 42%,var(--surface));
+  border-color:var(--liquid-line);
+  box-shadow:inset 0 1px var(--liquid-rim),0 24px 65px var(--liquid-shade);
+  -webkit-backdrop-filter:blur(20px) saturate(145%); backdrop-filter:blur(20px) saturate(145%);
+}
+:root[data-theme] :is(.sheet-head,.chat-head,.composer) {
+  background:var(--liquid-light),color-mix(in srgb,var(--surface) 91%,transparent);
+}
+:root[data-theme] :is(.btn--soft,.week-btn,.chip-toggle,.agenda-add) {
+  background:var(--liquid-light),color-mix(in srgb,var(--glass-soft) 65%,var(--surface));
+  box-shadow:inset 0 1px var(--liquid-rim);
+}
+:root[data-theme] .chip-toggle[aria-pressed="true"] {
+  color:var(--ink); border-color:var(--liquid-line);
+  background:var(--liquid-light),color-mix(in srgb,var(--surface) 73%,var(--gold));
+}
+:root[data-theme] :is(.btn,.nav-item,.bottom-item,.chip-toggle,.agenda-add):focus-visible {
+  outline:2px solid var(--gold); outline-offset:2px;
+}
+:root[data-theme] .btn--primary:disabled { opacity:.55; cursor:not-allowed; box-shadow:none; }
+@media (hover:hover) and (pointer:fine) {
+  :root[data-theme] :is(.btn--soft,.week-btn,.chip-toggle,.agenda-add):not(:disabled):hover {
+    background:var(--liquid-light),color-mix(in srgb,var(--surface) 82%,var(--gold));
+    border-color:var(--gold);
+  }
+}
+@media (max-width:760px) {
+  :root[data-theme] .bottom-nav { border-radius:30px; bottom:max(10px,env(safe-area-inset-bottom)); }
+  :root[data-theme] .bottom-item { border-radius:24px; }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root[data-theme] :is(.topbar,.bottom-nav,.sidebar,.music-disc,.sheet,.document-tool-inner,.music-panel) { background:var(--surface); }
+}
+@media (prefers-reduced-transparency:reduce) {
+  :root[data-theme] :is(.topbar,.bottom-nav,.sidebar,.music-disc,.sheet,.document-tool-inner,.music-panel,.metric-card,.q-card,.settings-card,.chat-panel,.profile-panel,.agenda-day,.study-launcher,.auth-card,.motivation-quote,.sheet-head,.chat-head,.composer) {
+    background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  :root[data-theme] :is(.bottom-item,.nav-item,.btn,.chip-toggle,.agenda-add) { transition:none; }
+}

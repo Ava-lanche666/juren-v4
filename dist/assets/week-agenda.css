@@ -1,0 +1,149 @@
+/* 七日导航：日期、安排量与所选日期一眼可见。 */
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.timeline-page :is(.week-strip,.week-agenda) {
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.week-day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 80px;
+  padding: 9px 5px 7px;
+  border: 1px solid var(--glass-edge, var(--line));
+  border-radius: 20px;
+  background: var(--glass-soft, var(--surface));
+  box-shadow: inset 0 1px var(--glass-inner, transparent), inset 0 -1px rgba(255,255,255,.12), 0 8px 22px rgba(30,41,66,.06);
+  -webkit-backdrop-filter: blur(12px) saturate(155%);
+  backdrop-filter: blur(12px) saturate(155%);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: transform .18s, background .18s, border-color .18s, box-shadow .18s;
+}
+.week-day:hover { transform: translateY(-2px); border-color: var(--gold); }
+.week-day.is-selected { background: color-mix(in srgb, var(--glass-surface, var(--surface)) 77%, var(--gold) 23%); border-color: var(--gold); box-shadow: inset 0 1px var(--glass-inner, transparent), 0 10px 22px rgba(var(--glass-accent, 70,100,150),.15); }
+.week-day.is-today b { color: var(--gold); }
+.week-day-name { font-size: calc(12px * var(--user-font-scale)); }
+.week-day b { font-family: var(--sans); font-size: calc(22px * var(--user-font-scale)); font-weight: 650; line-height: 1.15; color: var(--ink); }
+.week-day-count { min-height: 16px; font-size: calc(11px * var(--user-font-scale)); color: var(--ink-2); }
+.week-day:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.week-agenda { display: none; }
+
+@media (max-width: 760px) {
+  .week-strip { gap: 5px; margin-bottom: 14px; }
+  .week-day { min-height: 72px; padding: 8px 2px 5px; border-radius: 16px; }
+  .week-day-name { font-size: calc(11px * var(--user-font-scale)); }
+  .week-day b { font-size: calc(20px * var(--user-font-scale)); }
+  .week-day-count { font-size: calc(10px * var(--user-font-scale)); }
+  .timeline-board { display: none; }
+  .week-agenda { display: grid; gap: 11px; padding-bottom: 14px; }
+  .agenda-day {
+    overflow: hidden;
+    border: 1px solid var(--glass-edge, var(--line));
+    border-radius: 23px;
+    background: linear-gradient(140deg, var(--glass-inner, transparent), transparent 45%), var(--glass-surface, var(--surface));
+    box-shadow: inset 0 1px var(--glass-inner, transparent), var(--glass-shadow, var(--shadow-sm));
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+    scroll-margin-top: 85px;
+  }
+  .agenda-day.is-today { border-color: var(--gold); box-shadow: inset 0 1px var(--glass-inner, transparent), 0 12px 30px rgba(var(--glass-accent,70,100,150),.14); }
+  .agenda-day-head { display: flex; align-items: center; gap: 12px; padding: 13px 14px; }
+  .agenda-date { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 0 5px; min-width: 61px; }
+  .agenda-date span { grid-column: 1 / -1; font-size: calc(11px * var(--user-font-scale)); color: var(--ink-2); }
+  .agenda-date b { font-family: var(--sans); font-size: calc(28px * var(--user-font-scale)); font-weight: 650; line-height: 1.1; color: var(--ink); }
+  .agenda-day.is-today .agenda-date b { color: var(--gold); }
+  .agenda-date small { font-size: calc(10px * var(--user-font-scale)); color: var(--ink-3); }
+  .agenda-day-summary { display: grid; gap: 2px; flex: 1; min-width: 0; }
+  .agenda-day-summary strong { font-size: calc(14px * var(--user-font-scale)); font-weight: 600; color: var(--ink); }
+  .agenda-day-summary > span { display: inline-flex; align-items: center; gap: 4px; font-size: calc(11px * var(--user-font-scale)); color: var(--ink-2); }
+  .agenda-add { display: grid; place-items: center; width: 35px; height: 35px; flex: none; border: 1px solid var(--glass-edge, var(--line)); border-radius: 50%; background: var(--glass-soft, var(--surface)); color: var(--ink); }
+  .agenda-events { padding: 0 14px 13px; }
+  .agenda-empty { padding: 12px; border-radius: 13px; background: color-mix(in srgb, var(--surface-2) 46%, transparent); color: var(--ink-2); font-size: calc(12px * var(--user-font-scale)); line-height: 1.55; }
+  .agenda-event { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 6px; padding: 10px 11px; border: 1px solid var(--line); border-left: 3px solid var(--event-color); border-radius: 12px; background: color-mix(in srgb, var(--surface) 76%, transparent); text-align: left; color: var(--ink); }
+  .agenda-time { font-family: var(--sans); font-variant-numeric: tabular-nums; font-size: calc(12px * var(--user-font-scale)); font-weight: 550; color: var(--ink-2); }
+  .agenda-event-info { display: grid; gap: 1px; min-width: 0; flex: 1; }
+  .agenda-event-info b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13px * var(--user-font-scale)); font-weight: 600; }
+  .agenda-event-info small { font-size: calc(11px * var(--user-font-scale)); color: var(--ink-2); }
+  .agenda-important { border-radius: 99px; padding: 2px 6px; background: var(--coral-2); color: var(--coral); font-size: calc(10px * var(--user-font-scale)); }
+}
+@media (max-width: 360px) {
+  .week-strip { gap: 3px; }
+  .week-day { min-height: 68px; border-radius: 13px; }
+  .week-day-name { font-size: calc(10px * var(--user-font-scale)); }
+  .week-day b { font-size: calc(18px * var(--user-font-scale)); }
+  .week-day-count { font-size: calc(9px * var(--user-font-scale)); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .agenda-day { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { .week-day { transition: none; } }
+
+/* PC timeline: one continuous glass panel, with opaque-enough reading surfaces. */
+.lane-today { display:none; }
+@media (min-width:761px) {
+  :root[data-theme] .timeline-page .timeline-board {
+    --week-edge: color-mix(in srgb, var(--line-strong, var(--line)) 72%, var(--gold) 28%);
+    --week-glint: color-mix(in srgb, white 25%, transparent);
+    --week-grid: color-mix(in srgb, var(--ink) 22%, transparent);
+    --week-grid-fine: color-mix(in srgb, var(--ink) 8%, transparent);
+    --week-tint: color-mix(in srgb, var(--gold) 13%, transparent);
+    --week-gutter: color-mix(in srgb, var(--surface) 92%, transparent);
+    border-color:var(--week-edge); border-radius:26px;
+    background: radial-gradient(ellipse at 6% 0%, var(--week-glint), transparent 50%),
+                radial-gradient(ellipse at 100% 100%, var(--week-tint), transparent 58%),
+                var(--glass-surface, var(--surface));
+    -webkit-backdrop-filter:blur(23px) saturate(145%); backdrop-filter:blur(23px) saturate(145%);
+    box-shadow:inset 0 1px var(--week-glint), 0 12px 34px color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .timeline-page .tl-inner { min-width:810px; }
+  .timeline-page :is(.tl-axis,.tl-lane) { grid-template-columns:136px minmax(0,1fr); }
+  .timeline-page :is(.tl-axis,.timeline-foot) { background:color-mix(in srgb,var(--surface-2) 83%,transparent); }
+  .timeline-page .tl-axis { height:42px; }
+  .timeline-page :is(.tl-hour,.tl-gutter) { color:var(--ink-2); font-size:calc(11px * var(--user-font-scale)); font-weight:650; }
+  .timeline-page :is(.tl-gutter,.lane-gutter) {
+    background:var(--week-gutter); border-right:1px solid var(--week-edge);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  }
+  .timeline-page .tl-lane { animation:none; border-color:var(--week-grid-fine); }
+  .timeline-page .tl-lane.is-weekend { background:color-mix(in srgb,var(--surface-2) 40%,transparent); }
+  .timeline-page .tl-lane.is-today { background:var(--week-tint); }
+  .timeline-page .tl-lane.is-today .lane-gutter { background:color-mix(in srgb,var(--surface) 85%,var(--gold)); }
+  .timeline-page .tl-lane.is-selected .lane-gutter { box-shadow:inset 3px 0 var(--gold); }
+  .timeline-page .tl-lane.is-selected .lane-rail { box-shadow:inset 0 0 0 1px var(--week-edge); }
+  .timeline-page .lane-today { display:inline-block; font-size:9px; color:var(--ink); padding:2px 4px; border:1px solid var(--week-edge); border-radius:999px; }
+  .timeline-page :is(.lane-meta,.lane-weather,.lane-date .dow,.empty-lane) { color:var(--ink-2); }
+  .timeline-page :is(.lane-meta,.empty-lane) { font-size:calc(10px * var(--user-font-scale)); }
+  .timeline-page .lane-rail {
+    background-image:linear-gradient(to right,var(--week-grid) 1px,transparent 1px),linear-gradient(to right,var(--week-grid-fine) 1px,transparent 1px);
+    background-size:calc(100% / 6) 100%,calc(100% / 18) 100%;
+  }
+  .timeline-page .lane-rail::after { display:none; }
+  .timeline-page .weather-ribbon { opacity:.48; height:2px; }
+  .timeline-page .tl-event {
+    color:var(--ink); border-color:color-mix(in srgb,var(--event-tone) 48%,var(--week-edge));
+    border-left-color:var(--event-tone); border-radius:9px;
+    background:linear-gradient(175deg,var(--week-glint),transparent 72%),color-mix(in srgb,var(--surface) 70%,var(--event-tone));
+    box-shadow:inset 0 1px var(--week-glint),0 2px 6px color-mix(in srgb,var(--ink) 15%,transparent);
+  }
+  .timeline-page .tl-event .ev-time { opacity:.88; font-size:calc(9px * var(--user-font-scale)); }
+  .timeline-page .tl-event .ev-title { font-weight:650; }
+  .timeline-page .tl-event.is-conflict { border-top-color:var(--coral); }
+  .timeline-page .tl-event:hover { z-index:5; }
+  .timeline-page .tl-event:focus-visible { outline:2px solid var(--gold); outline-offset:2px; z-index:5; }
+  .timeline-page .now-line span { background:var(--ink); color:var(--surface); border-radius:5px; }
+  .timeline-page .week-day.is-today::after { content:'今天'; padding:1px 6px; border-radius:999px; background:var(--ink); color:var(--surface); font-size:10px; }
+  .timeline-page .week-day.is-selected { box-shadow:inset 0 0 0 1px var(--gold),0 4px 14px color-mix(in srgb,var(--gold) 18%,transparent); }
+}
+@media (min-width:761px) and (prefers-reduced-transparency:reduce) {
+  :root[data-theme] .timeline-page .timeline-board { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .timeline-page :is(.tl-gutter,.lane-gutter) { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .timeline-page .tl-event { background:color-mix(in srgb,var(--surface) 80%,var(--event-tone)); }
+}
+@media (prefers-reduced-motion:reduce) { .timeline-page .tl-event { transition:none; } }

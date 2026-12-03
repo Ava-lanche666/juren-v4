@@ -1,4 +1,4 @@
-import { localMath, mathRequest } from './local-math.js?v=61';
+import { localMath, mathRequest } from './local-math.js?v=63';
 import { makeDayPlans, planText } from './day-plan.js?v=61';
 import { parseScheduleText } from './parser.js';
 

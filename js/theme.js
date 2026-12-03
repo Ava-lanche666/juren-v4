@@ -16,6 +16,17 @@ export const THEMES = [
 
 const KEY = 'juren.ui.theme';
 const WALLPAPER_KEY = 'juren.ui.customWallpaper';
+const WALL_MODE_KEY = 'juren.ui.wallMode';
+const WALL_OPACITY_KEY = 'juren.ui.wallMask';
+function readWallOption(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function wallpaperMode() {
+  const mode = readWallOption(WALL_MODE_KEY);
+  return ['light','dark'].includes(mode) ? mode : 'auto';
+}
+function wallpaperOpacity() {
+  const saved = readWallOption(WALL_OPACITY_KEY);
+  return saved != null ? Math.max(15, Math.min(85, Number(saved) || 45)) : 45;
+}
 const FONT_KEY = 'juren.ui.fontSize';
 const FRACTURE_KEY = 'juren.ui.glassFracture';
 const FRACTURE_OPTIONS = [
@@ -32,14 +43,27 @@ export function currentTheme() {
   return valid(document.documentElement.dataset.theme) ? document.documentElement.dataset.theme : 'warm';
 }
 
-let appliedImage;
+let appliedImage, activePalette;
 function applyPalette(colors) {
   const root = document.documentElement;
+  const mode = wallpaperMode(), opacity = wallpaperOpacity();
+  const dark = mode === 'dark' || (mode === 'auto' && (colors?.light ?? 60) < 40);
+  root.dataset.wallTone = dark ? 'dark' : 'light';
+  if (currentTheme() === 'custom') {
+    root.style.colorScheme = dark ? 'dark' : 'light';
+    const warm = document.getElementById('warmStyles');
+    if (warm) { warm.disabled = dark; if (warm.sheet) warm.sheet.disabled = dark; }
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', dark ? 'dark' : 'light');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#131923' : COLORS.custom);
+  }
+  document.querySelectorAll('[data-wallpaper-mode]').forEach(el => { el.value = mode; });
+  document.querySelectorAll('[data-wallpaper-mask]').forEach(el => { el.value = opacity; });
+  document.querySelectorAll('[data-wallpaper-value]').forEach(el => { el.textContent = opacity + '%'; });
   for (const [key,value] of [
     ['--wall-h',colors?.hue ?? 215],
     ['--wall-s',(colors?.saturation ?? 26)+'%'],
     ['--wall-tint',((colors?.light ?? 60) < 45 ? 92 : 96)+'%'],
-    ['--wall-opacity',(colors?.light ?? 60) < 35 ? .57 : .45],
+    ['--wall-opacity',opacity/100],
   ]) root.style.setProperty(key,String(value));
 }
 function applyWallpaper() {
@@ -50,9 +74,10 @@ function applyWallpaper() {
   for (const button of document.querySelectorAll('[data-wallpaper-remove]')) button.disabled = !image;
   if (appliedImage === image) return;
   appliedImage = image;
-  applyPalette();
+  activePalette = undefined;
+  applyPalette(activePalette);
   if (image) colorsFromWallpaper(image).then(colors => {
-    if (appliedImage === image) applyPalette(colors);
+    if (appliedImage === image) { activePalette = colors; applyPalette(colors); }
   }).catch(() => {});
 }
 
@@ -68,6 +93,7 @@ function applyTheme(id) {
   document.documentElement.style.colorScheme = DARK_THEMES.has(theme) ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COLORS[theme]);
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', DARK_THEMES.has(theme) ? 'dark' : 'light');
+  if (theme === 'custom') applyPalette(activePalette);
   document.querySelectorAll('[data-theme-choice]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === theme));
   });
@@ -105,10 +131,16 @@ export function initTheme() {
   window.addEventListener('storage', (event) => {
     if (event.key === KEY) applyTheme(event.newValue);
     if (event.key === WALLPAPER_KEY) applyWallpaper();
+    if (event.key === WALL_MODE_KEY || event.key === WALL_OPACITY_KEY) applyPalette(activePalette);
     if (event.key === FONT_KEY) applyFontSize(Number(event.newValue) || 100);
     if (event.key === FRACTURE_KEY) applyGlassFracture(event.newValue);
   });
   document.addEventListener('change', async event => {
+    if (event.target.matches('[data-wallpaper-mode]')) {
+      try { localStorage.setItem(WALL_MODE_KEY, event.target.value); } catch { return; }
+      setTheme('custom');
+      return;
+    }
     if (!event.target.matches('[data-wallpaper-input]')) return;
     const input = event.target;
     const file = input.files?.[0];
@@ -128,6 +160,10 @@ export function initTheme() {
     }
   });
   document.addEventListener('input', (event) => {
+    if (event.target.matches('[data-wallpaper-mask]')) {
+      try { localStorage.setItem(WALL_OPACITY_KEY, event.target.value); } catch { return; }
+      if (currentTheme() !== 'custom') setTheme('custom'); else applyPalette(activePalette);
+    }
     if (event.target?.dataset?.fontSizeInput !== undefined) setFontSize(Number(event.target.value));
   });
 }
@@ -188,6 +224,12 @@ export function themePickerHTML() {
     </div>
     <div class="wallpaper-control">
       <label class="field"><span>上传自定义背景</span><input type="file" data-wallpaper-input accept="image/jpeg,image/png,image/webp,image/heic"></label>
+      <label class="field"><span>背景明暗</span><select data-wallpaper-mode>
+        ${[['auto','跟随图片'],['light','浅色'],['dark','深色']].map(([id,label]) => `<option value="${id}" ${id === wallpaperMode() ? 'selected' : ''}>${label}</option>`).join('')}
+      </select></label>
+      <label class="field"><span>背景遮罩强度 <b data-wallpaper-value>${wallpaperOpacity()}%</b></span>
+        <input type="range" min="15" max="85" step="5" value="${wallpaperOpacity()}" data-wallpaper-mask>
+      </label>
       <button type="button" data-wallpaper-remove class="btn btn--soft">恢复默认背景</button>
       <p data-wallpaper-status role="status"></p>
     </div>
