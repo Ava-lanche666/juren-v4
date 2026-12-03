@@ -356,3 +356,51 @@
     box-shadow:inset 0 0 0 2px var(--ink);
   }
 }
+
+.mobile-page-title { display:none; }
+:root[data-theme] .settings-page .switch { width:52px; height:44px; }
+:root[data-theme] .settings-page .switch input { z-index:1; }
+:root[data-theme] .settings-page .switch i {
+  inset:8px 0; pointer-events:none;
+  background:color-mix(in srgb,var(--ink-2) 38%,var(--surface-2));
+}
+:root[data-theme] .settings-page .switch i::after { top:3px; left:3px; width:22px; height:22px; }
+:root[data-theme] .settings-page .switch input:checked + i { background:var(--ui-primary,var(--forest-3)); }
+:root[data-theme] .settings-page .switch input:checked + i::after { transform:translateX(24px); }
+:root[data-theme] .settings-page .switch input:focus-visible + i { outline:2px solid var(--ink); outline-offset:3px; }
+
+@media (max-width:760px) {
+  :root[data-theme] .app:not([data-view="coach"]) .mobile-page-title {
+    display:block; padding:12px 0 8px; margin:0; color:var(--ink);
+    font:700 max(1.875rem,calc(34px * var(--user-font-scale))) / 1.16 var(--sans);
+    overflow-wrap:anywhere;
+  }
+  :root[data-theme] .app:not([data-view="coach"]) .topbar-title h1 { opacity:0; transition:opacity .16s ease; }
+  :root[data-theme] .app:not([data-view="coach"]) .topbar.shows-compact-title .topbar-title h1 { opacity:1; }
+  :root[data-theme] .timeline-head { padding-top:8px; }
+  :root[data-theme] :is(.book-page,.settings-page) { padding-top:8px; }
+  :root[data-theme] .settings-page .settings-layout { gap:16px; }
+  :root[data-theme] .settings-page .settings-card { border-radius:20px; }
+  :root[data-theme] .settings-page .settings-card h3 { font:650 max(1.0625rem,calc(17px * var(--user-font-scale))) / 1.3 var(--sans); }
+  :root[data-theme] .settings-page .settings-row { min-block-size:44px; flex-wrap:wrap; gap:8px; }
+  :root[data-theme] .settings-page .settings-row-info { flex:1 1 10em; }
+  :root[data-theme] .settings-page .settings-row-info b { font-size:max(.875rem,calc(14px * var(--user-font-scale))); }
+  :root[data-theme] .settings-page .settings-row-info small { font-size:max(.75rem,calc(12px * var(--user-font-scale))); }
+  :root[data-theme] .settings-page .settings-row :is(.btn,select,input:not([type="checkbox"])) { min-block-size:44px; }
+  :root[data-theme] #sheet[open] {
+    --sheet-left:max(8px,env(safe-area-inset-left));
+    --sheet-right:max(8px,env(safe-area-inset-right));
+    --sheet-bottom:max(8px,env(safe-area-inset-bottom));
+    width:calc(100% - var(--sheet-left) - var(--sheet-right));
+    margin:auto var(--sheet-right) var(--sheet-bottom) var(--sheet-left);
+    max-height:min(94dvh,calc(100dvh - env(safe-area-inset-top) - var(--sheet-bottom) - 8px));
+    border-radius:28px;
+  }
+  :root[data-theme] #sheet .sheet-head h2 { margin:0; font-family:var(--sans); font-weight:650; }
+  :root[data-theme] #sheetKicker { display:none; }
+  :root[data-theme] #sheetClose { border-radius:50%; background:var(--surface-2); border-color:transparent; }
+  :root[data-theme] #sheet > .sheet-body { padding-bottom:16px; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  :root[data-theme] #sheet::backdrop { -webkit-backdrop-filter:none; backdrop-filter:none; }
+}

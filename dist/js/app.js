@@ -509,8 +509,19 @@ function nextEventLabel() {
 }
 
 function updateTopbar() {
+  const title = VIEW_TITLES[ui.view] || '聚仁';
+  $('#appView').dataset.view = ui.view;
   $('#topbarKicker').textContent = kickerFor(new Date());
-  $('#topbarTitle').textContent = VIEW_TITLES[ui.view] || '聚仁';
+  $('#topbarTitle').textContent = title;
+  $('#mobilePageTitle').textContent = title;
+  updateTopbarScroll();
+}
+
+function updateTopbarScroll() {
+  const topbar = $('.topbar');
+  const scrolled = window.scrollY > 4;
+  topbar.classList.toggle('is-scrolled', scrolled);
+  topbar.classList.toggle('shows-compact-title', scrolled && window.scrollY >= $('#mobilePageTitle').offsetHeight);
 }
 
 function updateWeatherChip() {
@@ -1003,14 +1014,8 @@ function bindGlobalEvents() {
   $('#viewRoot').addEventListener('pointermove', handleQuestionCropPointerMove);
   $('#viewRoot').addEventListener('pointerup', handleQuestionCropPointerUp);
   $('#viewRoot').addEventListener('pointercancel', handleQuestionCropPointerUp);
-  $('#viewRoot').addEventListener('scroll', () => {
-    const top = $('#topbar');
-    if (top) top.classList.toggle('is-scrolled', window.scrollY > 4);
-  }, { passive: true });
-  window.addEventListener('scroll', () => {
-    const top = $('#topbar');
-    if (top) top.classList.toggle('is-scrolled', window.scrollY > 4);
-  }, { passive: true });
+  window.addEventListener('scroll', updateTopbarScroll, { passive: true });
+  window.addEventListener('resize', updateTopbarScroll, { passive: true });
   window.addEventListener('hashchange', () => {
     if (!state) return;
     const v = location.hash.replace('#', '');
@@ -2114,17 +2119,17 @@ function settingsHTML() {
             <div class="module-card ${state.modules.weather ? 'is-on' : ''}">
               <div class="module-card-head"><span class="module-icon">${icon('weather', 14)}</span><b>天气影响层</b></div>
               <p>把降水、温度并排放在每天的时间轴上。</p>
-              <label class="switch"><input type="checkbox" data-module="weather" ${state.modules.weather ? 'checked' : ''}><i></i></label>
+              <label class="switch"><input type="checkbox" role="switch" aria-label="天气" data-module="weather" ${state.modules.weather ? 'checked' : ''}><i aria-hidden="true"></i></label>
             </div>
             <div class="module-card ${state.modules.deadline ? 'is-on' : ''}">
               <div class="module-card-head"><span class="module-icon">${icon('alert', 14)}</span><b>截止日雷达</b></div>
               <p>截止日单独着色，冲突日程自动标出。</p>
-              <label class="switch"><input type="checkbox" data-module="deadline" ${state.modules.deadline ? 'checked' : ''}><i></i></label>
+              <label class="switch"><input type="checkbox" role="switch" aria-label="截止日" data-module="deadline" ${state.modules.deadline ? 'checked' : ''}><i aria-hidden="true"></i></label>
             </div>
             <div class="module-card ${state.modules.focus ? 'is-on' : ''}">
               <div class="module-card-head"><span class="module-icon">${icon('timer', 14)}</span><b>专注舱</b></div>
               <p>自由设定 1–180 分钟，完成后写入时间轴。</p>
-              <label class="switch"><input type="checkbox" data-module="focus" ${state.modules.focus ? 'checked' : ''}><i></i></label>
+              <label class="switch"><input type="checkbox" role="switch" aria-label="专注舱" data-module="focus" ${state.modules.focus ? 'checked' : ''}><i aria-hidden="true"></i></label>
             </div>
           </div>
           <p class="sheet-note">扩展协议：模块声明 id / version / dataSchema / migrations，只新增字段，不删除旧数据。</p>
