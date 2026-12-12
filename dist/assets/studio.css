@@ -1,0 +1,118 @@
+/* Keep text surfaces uninterrupted. Only the landscape catches the bevel. */
+:root[data-theme] #authView .auth-card::after,
+:root[data-theme] #appView .timeline-page :is(.next-card,.motivation-quote)>.fracture-skin {
+  display:none!important;
+}
+:root[data-theme] :is(#appView,#authView) :is(.auth-visual,.cal-land,.next-card)>.optical-edge {
+  z-index:1;
+  opacity:calc(var(--depth,.72)*.87);
+  border-radius:0;
+}
+:root[data-theme] #appView .cal-land>.optical-edge {
+  mask-image:linear-gradient(15deg,transparent 8%,#000 68%);
+  -webkit-mask-image:linear-gradient(15deg,transparent 8%,#000 68%);
+}
+:root[data-theme] #appView #openFinder {gap:10px;min-height:40px;padding:0 15px;border-radius:24px}
+#openFinder kbd {font:12px var(--sans);color:var(--ink-2)}
+.finder input {width:100%;font-size:16px}
+.finder-results {display:grid;gap:6px;margin-top:12px;max-height:54dvh;overflow:auto;overscroll-behavior:contain}
+:root[data-theme] #sheet .finder-results button {
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  min-height:48px;padding:10px 15px;border-radius:15px;text-align:left;
+}
+.finder-results :is(span,small) {overflow-wrap:anywhere}
+.finder-results small {color:var(--ink-2);text-align:right;min-width:3em;font-size:13px}
+:root[data-theme] #appView[data-view=timeline] .quick-tools {
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:10px;gap:4px;
+}
+:root[data-theme] #appView[data-view=timeline] .quick-tools button {
+  display:flex;flex-direction:column;gap:5px;min-height:68px;
+  font-size:clamp(13px,calc(13px * var(--user-font-scale)),16px);
+  color:var(--ink);background:transparent;border:1px solid transparent;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+:root[data-theme] #appView[data-view=timeline] .quick-tools button:is(:focus-visible,:hover) {
+  background:var(--prism-fog);border-color:var(--prism-edge);box-shadow:var(--lens-edge)
+}
+:root[data-theme] #appView .quick-tools :is(b,svg){display:block;color:var(--jewel);font-size:22px;line-height:19px}
+:root[data-theme] #appView :is(.chat-head,.topbar,.book-toolbar,.pref-nav){letter-spacing:normal}
+:root[data-theme] #appView :is(.page-lead h2,.topbar-title h1,.cal-title label b) {letter-spacing:-.025em;font-weight:650}
+:root[data-theme] #appView .topbar-title .eyebrow {display:none}
+:root[data-theme] #appView :is(.sidebar,.topbar) .nav-item small {display:none}
+:root[data-theme] #appView .sidebar .nav-item {min-height:52px}
+:root[data-theme] #appView .sidebar .nav-item b {font-size:calc(16px * var(--user-font-scale,1))}
+:root[data-theme] #appView .view :is(.settings-card,.chat-panel,.q-card,.today-panel,.motivation-quote) {
+  box-shadow:inset 0 1px 1px var(--prism-light),0 8px 28px -16px #14293a30;
+}
+@media(max-width:980px){
+  #openFinder :is(span,kbd){display:none}
+  :root[data-theme] #appView #openFinder {width:42px;min-width:42px;padding:0}
+  :root[data-theme] #appView[data-view=timeline] .quick-tools {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:500px){
+  :root[data-theme] #appView .topbar-right {gap:4px}
+  :root[data-theme] #appView #weatherChip {display:none}
+  :root[data-theme] #appView[data-view=timeline] .quick-tools {padding:6px;gap:1px}
+}
+@media(max-width:355px){
+  :root[data-theme] #appView .topbar-left .mobile-brand {display:none}
+}
+.music-player [hidden]{display:none!important}
+.music-player :is(.music-now>div:last-child,li,button,select){min-width:0;overflow-wrap:anywhere}
+.music-player :is(.music-list,.music-custom){grid-template-columns:minmax(0,1fr)}
+.music-player select,.library-search input {
+  color:var(--ink);background:var(--prism-fog);border:1px solid var(--line);
+  font:inherit;font-size:14px;max-width:100%;min-height:40px;border-radius:14px;padding:6px 10px;
+}
+.music-player select option{background:var(--surface);color:var(--ink)}
+.music-player .music-options{justify-content:flex-start;gap:7px}
+.music-player .music-options [data-volume-label]{margin-left:auto}
+.music-player .music-cover{flex-shrink:0}
+.music-player .music-now h3{font-size:20px;line-height:1.35}
+.music-player .music-custom {padding:14px;border-radius:22px}
+.music-player .music-custom summary {font-size:17px;list-style:none;display:flex;align-items:center;justify-content:space-between}
+.music-player details>summary::after {content:'+';font:400 18px var(--sans)}
+.music-player details[open]>summary::after {content:'−'}
+.music-player .music-custom form {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+.music-player .music-custom form label {font-size:13px;color:var(--ink-2);margin:0}
+.music-player .music-custom form select {max-width:155px}
+.music-player .music-custom-actions{grid-column:1/-1;margin-top:8px}
+.music-player .music-custom form .music-custom-actions {flex-wrap:nowrap;margin-top:0}
+.music-player .music-custom input[type=search]{width:0;flex:1;min-width:0}
+.music-player .music-custom-actions button{flex:none}
+.music-player .song-picks,.library-search {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.music-player .song-picks button {font-size:13px;padding:5px 10px;min-height:36px;border-radius:24px}
+.music-player .tone-settings{border-block:1px solid var(--line);margin:12px 0;padding:7px 0}
+.music-player .tone-settings summary{font-size:14px;font-weight:550;min-height:38px}
+.tone-sliders{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:12px}
+.tone-sliders label{min-width:0;font-size:14px}
+.tone-sliders output {float:right;color:var(--ink-2)}
+.music-player [data-regenerate]{max-width:100%;white-space:normal;margin-top:8px}
+.music-player .music-score-results li {padding:5px 0;border-bottom:1px solid var(--line)}
+.music-player .music-score-results li a {display:inline-flex;min-height:36px;align-items:center}
+.music-player .music-score-results button {white-space:normal;text-align:left;justify-content:space-between}
+.music-player .music-score-results button::after{content:'▷';margin-left:10px}
+.library-search input {min-width:0;flex:1;font-size:16px}
+.music-player .music-lyrics textarea {width:100%;color:var(--ink);background:var(--prism-fog);font-size:16px;padding:10px;border:1px solid var(--line);border-radius:14px}
+:root[data-theme] body.music-page .music-page-main {max-width:680px;margin:clamp(8px,4vh,40px) auto;padding:clamp(12px,3vw,28px)}
+:root[data-theme] body.music-page .music-page-main .music-player {background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:0}
+@media(max-width:680px){
+  :root[data-theme] body.music-page .music-page-main{margin:0;border:0;border-radius:0}
+  .music-player .music-options [data-volume-label]{margin-left:0}
+}
+:root[data-theme] #appView .timeline-page .motivation-quote {
+  display:block;padding:16px clamp(18px,3vw,32px) 24px;
+}
+.quote-head {display:flex;gap:6px;align-items:center;margin-bottom:12px}
+.quote-head .motivation-kicker {margin-right:auto;font-size:13px;color:var(--ink-2)}
+:root[data-theme] #appView .quote-head button {min-height:38px;padding:6px 13px;font-size:14px;border-radius:24px}
+:root[data-theme] #appView .quote-head button[aria-pressed=true] {background:var(--jewel);color:white}
+:root[data-theme] #appView .motivation-copy blockquote {
+  font-size:clamp(19px,calc(22px * var(--user-font-scale)),32px);line-height:1.65;text-wrap:balance;
+}
+:root[data-theme] #appView .motivation-copy figcaption {font-size:14px;margin-top:10px;line-height:1.6}
+@media(max-width:530px){
+  :root[data-theme] #sheet .finder-results button {flex-direction:column;align-items:flex-start;gap:4px}
+  .finder-results small {text-align:left}
+  .cal-title small {text-wrap:balance}
+}

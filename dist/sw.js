@@ -3,9 +3,12 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v82';
+const CACHE = 'juren-shell-v83';
 const SHELL = [
-  './js/refraction.js?v=82',
+  './assets/studio.css?v=83',
+  './js/quotes.js?v=83',
+  './js/pop909.js?v=83',
+  './js/refraction.js?v=83',
   './assets/atelier.css?v=81.2',
   './js/preferences.js?v=82',
   './assets/art/aurora-study.webp',
@@ -65,7 +68,7 @@ const SHELL = [
   './index.html',
   './js/ai.js?v=80',
   './js/coach-local.js?v=80',
-  './js/app.js?v=82',
+  './js/app.js?v=83',
   './js/archive-reader.js?v=66',
   './js/archive-ui.js?v=66',
   './js/archive-worker.js?v=66',
@@ -87,12 +90,12 @@ const SHELL = [
   './js/local-math.js?v=80',
   './js/math-engine.js?v=69',
   './js/math-worker.js?v=69',
-  './js/music-custom.js?v=71',
-  './js/music-dock.js?v=77',
+  './js/music-custom.js?v=83',
+  './js/music-dock.js?v=83',
   './js/music-index.js?v=61',
   './js/music-library.js?v=61',
-  './js/music-player.js?v=71',
-  './js/music-render-worker.js?v=71',
+  './js/music-player.js?v=83',
+  './js/music-render-worker.js?v=83',
   './js/sung-lyrics.js?v=62',
   './js/vendor/chimera-midi.js?v=60',
   './js/parser.js',

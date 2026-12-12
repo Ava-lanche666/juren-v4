@@ -6,7 +6,7 @@ const cuts = {
   ice:      {pitch:69, bevel:5.6, bend:4.8, skew:.04},
   crystal:  {pitch:53, bevel:4.2, bend:3.8, skew:.48}
 };
-const targets='.cal-land,.auth-visual,.next-card,.material-sample,.glaze-preview,.motivation-quote,.auth-card,.metric-card';
+const targets='.cal-land,.auth-visual,.next-card,.material-sample,.glaze-preview,.metric-card';
 let observer, timer, cycle=0, picture, lastSource;
 const clamp=(n,max)=>Math.max(0,Math.min(max,n));
 
@@ -32,8 +32,8 @@ function cutSegment(map,w,h,a,b,scale,weight){
   }
 }
 function star(map,w,h,scale,density,rnd){
-  const origin={x:.73*w,y:Math.min(.31*h,.43*w)};
-  const count=Math.round(9+density*.052);
+  const origin={x:.84*w,y:Math.min(.23*h,.36*w)};
+  const count=Math.round(7+density*.04);
   const step=Math.PI*2/count;
   const rings=[.06,.15,.31,.56,.92,1.65].map(v=>v*Math.min(w,h)*100/density);
   const spokes=[];
@@ -129,7 +129,8 @@ async function scene(){
 function paint(host,img,mode,density,mini=false){
   const W=host.clientWidth,H=host.clientHeight;
   if(!W||!H)return;
-  const width=mini?W:Math.min(340,Math.ceil(W*.56));
+  const hero=host.matches('.auth-visual,.cal-land,.next-card');
+  const width=mini?W:Math.min(340,Math.ceil(W*(hero ? .48 : .56)));
   const scale=Math.min(2,Math.max(1,devicePixelRatio),Math.sqrt(310000/(width*H)));
   const w=Math.round(width*scale),h=Math.round(H*scale);
   const canvas=document.createElement('canvas');
@@ -146,11 +147,14 @@ function paint(host,img,mode,density,mini=false){
     source=ctx.getImageData(0,0,w,h).data;
   }
   const result=ctx.createImageData(w,h),pixels=result.data;
-  const map=bevels(w,h,mode,mini?245:density,scale);
+  const map=bevels(w,h,mode,mini ? 245 : hero ? density*.78 : density,scale);
   for(let y=0,o=0;y<h;y++)for(let x=0;x<w;x++,o+=4){
     const light=map[o+2],slope=map[o+3];
     const edge=clamp((x/w-.04)*1.45,1);
-    const fade=mini?1:edge*edge*(3-2*edge);
+    // Fade along a curved perimeter so a single corner catches the light.
+    const distance=Math.hypot((w-x)/w, y/Math.min(h,w*1.55));
+    const arc=clamp((1.06-distance)*1.46,1);
+    const fade=mini ? 1 : hero ? arc*arc*(3-2*arc) : edge*edge*(3-2*edge);
     if(!source){
       pixels[o]=pixels[o+1]=pixels[o+2]=light>0?255:22;
       pixels[o+3]=Math.abs(light)*360*fade;
@@ -163,7 +167,7 @@ function paint(host,img,mode,density,mini=false){
       const sample=source[offset+c+(c-1)*split];
       pixels[o+c]=sample+light*(light>0?300-sample*.6:sample*.95);
     }
-    pixels[o+3]=255*fade*(.18+.82*Math.min(1,slope*3.4));
+    pixels[o+3]=255*fade*(hero ? Math.min(.82,slope*2.2) : .18+.82*Math.min(1,slope*3.4));
   }
   ctx.putImageData(result,0,0);
   let layer=host.querySelector(':scope > .optical-edge');

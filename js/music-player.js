@@ -1,4 +1,4 @@
-import { bindCustomMusic } from './music-custom.js?v=71';
+import { bindCustomMusic } from './music-custom.js?v=83';
 import { pinTrack, readPinnedTracks, unpinTrack } from './music-library.js?v=61';
 
 const builtInTracks = [
@@ -37,31 +37,46 @@ export function bindMusicPlayer(root) {
       <button class="btn btn--ghost" type="button" data-stop>停止</button>
     </div>
     <div class="music-options">
-      <label><input type="checkbox" data-loop> 单曲循环</label>
+      <select aria-label="播放方式" data-play-mode>
+        <option value="stop">播完停止</option><option value="one">单曲循环</option>
+        <option value="all">列表循环</option><option value="random">随机播放</option>
+      </select>
+      <select aria-label="定时关闭" data-sleep>
+        <option value="0">定时关闭</option><option value="15">15 分钟</option>
+        <option value="25">25 分钟</option><option value="45">45 分钟</option><option value="60">60 分钟</option>
+      </select>
       <label data-volume-label>音量 <input aria-label="音量" data-volume type="range" min="0" max="100" value="75"></label>
     </div>
     <p class="music-status" data-music-status role="status">点击「播放」试听选中的曲目。</p>
-    <details class="music-custom">
-      <summary>自定义歌曲 · 搜索曲谱或导入</summary>
+    <details class="music-custom" open>
+      <summary>找歌与创作</summary>
       <form data-score-search>
-        <label for="${root.id}-score-query">歌名或作曲家</label>
+        <label for="${root.id}-score-query">歌名、歌手或拼音</label>
+        <select aria-label="搜索范围" data-scope>
+          <option value="all">全部曲谱</option><option value="pop">华语 · POP909</option>
+          <option value="billboard">公告牌 · 歌名 / 年份</option><option value="apple">原曲 · Apple Music</option>
+        </select>
         <div class="music-custom-actions">
-          <input id="${root.id}-score-query" name="song" type="search" placeholder="例如：致爱丽丝" maxlength="80" required>
-          <button class="btn btn--primary" type="submit">搜索曲谱</button>
+          <input id="${root.id}-score-query" name="song" type="search" placeholder="晴天、周杰伦、qingtian" maxlength="80" required>
+          <button class="btn btn--primary" type="submit">搜索</button>
         </div>
       </form>
-      <div class="music-custom-actions">
-        <button class="btn btn--soft" type="button" data-score-pick>导入 MIDI</button>
-        <button class="btn btn--ghost" type="button" data-score-cancel hidden>取消</button>
-        <input type="file" data-score-file accept=".mid,.midi,.kar,audio/midi" hidden>
+      <div class="song-picks"><button type="button" data-suggestion="pop">晴天</button>
+        <button type="button" data-suggestion="pop">林俊杰</button><button type="button" data-suggestion="billboard">2024</button>
+        <button type="button" data-suggestion="all">卡农</button></div>
+      <details class="tone-settings"><summary>合成设置 · 调速、移调与填词</summary>
+      <div class="tone-sliders">
+        <label>速度 <output data-tempo-label>100%</output><input data-tempo type="range" min="70" max="130" step="5" value="100"></label>
+        <label>移调 <output data-transpose-label>0 半音</output><input data-transpose type="range" min="-12" max="12" value="0"></label>
       </div>
+      <button type="button" class="btn btn--soft" data-reset-tone>恢复原速和音调</button>
       <div class="music-options">
         <label><input type="checkbox" data-nasal> 轻鼻音</label>
         <label><input type="checkbox" data-preview> 15秒快速试听</label>
         <label>演唱方式 <select data-voice-mode>
-          <option value="auto">有歌词就唱</option>
+          <option value="auto" selected>自动 · 无歌词哼唱</option>
           <option value="custom">自己填歌词</option>
-          <option value="midi" selected>演唱 MIDI 歌词</option>
+          <option value="midi">演唱 MIDI 歌词</option>
           <option value="hum">快速哼唱</option>
         </select></label>
       </div>
@@ -69,10 +84,23 @@ export function bindMusicPlayer(root) {
         <textarea data-lyrics rows="3" maxlength="3000" placeholder="例如：一闪一闪亮晶晶 -"></textarea>
         <small>从主旋律开头按字或英文音节配音。用空格隔开的「-」可将上个字拖到下一音符。歌词短于曲谱时只唱对应片段。</small>
       </label>
-      <p class="music-source">搜索维基共享资源、互联网档案馆及公告牌曲谱库。许多曲谱只含旋律；默认优先真正演唱，缺少歌词时请选择「自己填歌词」或主动切换哼唱。可先勾选试听，再生成完整曲目。</p>
-      <p class="music-status" role="status" data-score-status></p>
+      </details>
+      <div class="music-custom-actions">
+        <button class="btn btn--soft" type="button" data-score-pick>导入 MIDI</button>
+        <button class="btn btn--ghost" type="button" data-score-cancel hidden>取消</button>
+        <input type="file" data-score-file accept=".mid,.midi,.kar,audio/midi" hidden>
+      </div>
+      <button class="btn btn--soft" type="button" data-regenerate hidden></button>
+      <p class="music-status" role="status" data-score-status>点曲名开始合成。仅查华语或公告牌时，关键词留在本机。</p>
       <ul class="music-list music-score-results" data-score-results aria-label="曲谱搜索结果"></ul>
+      <button class="btn btn--soft" type="button" data-more hidden></button>
     </details>
+    <div class="library-search">
+      <input type="search" aria-label="筛选歌单" placeholder="筛选歌单" data-filter>
+      <button type="button" class="btn btn--soft" data-import-audio>导入音频</button>
+      <input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" multiple hidden data-audio-file>
+    </div>
+    <p data-no-tracks hidden>歌单中没有匹配的曲目。</p>
     <div data-pinned-library hidden>
       <h3 class="music-list-title">固定歌单</h3>
       <ul class="music-list" data-pinned-tracks aria-label="固定歌单"></ul>
@@ -85,12 +113,40 @@ export function bindMusicPlayer(root) {
     <ul class="music-list" aria-label="选择曲目">
       ${tracks.map((track, index) => `<li><button type="button" data-track="${index}" aria-pressed="false"><span><b>${track.title}</b><small>${track.origin}</small></span><span aria-hidden="true">♪</span></button></li>`).join('')}
     </ul>
-    <p class="music-source">曲库包含 CHIMERA 合成演唱和哼唱。<a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noopener noreferrer">合成引擎来源</a></p>`;
+    <p class="music-source"><a href="https://github.com/music-x-lab/POP909-Dataset" target="_blank" rel="noopener noreferrer">Wang 等 · POP909，ISMIR 2020</a> · <a href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noopener noreferrer">合成引擎来源</a></p>`;
   const get = selector => root.querySelector(selector);
   const audio = get('audio'), play = get('[data-play]'), seek = get('[data-seek]');
   const status = get('[data-music-status]'), volume = get('[data-volume]');
   const choices = [...root.querySelectorAll('[data-track]')];
   let index = 0, playRequest = 0;
+  const mode=get('[data-play-mode]');
+  const filter=get('[data-filter]');
+  function filterTracks(){
+    const query=filter.value.trim().toLowerCase();
+    choices.forEach((button,i)=>{
+      button.closest('li').hidden=!(tracks[i].title+' '+tracks[i].origin).toLowerCase().includes(query);
+    });
+    get('[data-no-tracks]').hidden=choices.some(button=>!button.closest('li').hidden);
+  }
+  filter.addEventListener('input',filterTracks);
+  function nextTrack(){
+    if(mode.value!=='random')return index+1;
+    return (index+1+Math.floor(Math.random()*(tracks.length-1)))%tracks.length;
+  }
+  let timer;
+  const sleep=get('[data-sleep]');
+  sleep.onchange=()=>{
+    clearTimeout(timer);
+    const minutes=Number(sleep.value);
+    if(!minutes){status.textContent='已取消定时关闭。';return;}
+    const finish=new Date(Date.now()+minutes*60000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+    status.textContent='将在 '+finish+' 暂停播放。';
+    timer=setTimeout(()=>{
+      audio.pause();
+      sleep.value='0';
+      status.textContent='定时结束，已暂停播放。';
+    },minutes*60000);
+  };
   // Some iOS browsers only permit system volume changes.
   audio.volume = .75;
   if (audio.volume === .75) {
@@ -146,7 +202,7 @@ export function bindMusicPlayer(root) {
   });
   get('[data-stop]').addEventListener('click', stop);
   get('[data-prev]').addEventListener('click', () => change(index-1, !audio.paused));
-  get('[data-next]').addEventListener('click', () => change(index+1, !audio.paused));
+  get('[data-next]').addEventListener('click', () => change(nextTrack(), !audio.paused));
   function bindChoice(button, i) {
     button.addEventListener('click', () => {
       if (i === index && !audio.paused) return;
@@ -180,6 +236,13 @@ export function bindMusicPlayer(root) {
     pin.type = 'button';
     pin.className = 'music-pin';
     li.append(pin);
+    if(track.blob.type==='audio/wav' && track.origin!=='本地音频'){
+      const save=document.createElement('a');
+      save.href=track.url;
+      save.download=track.title+'.wav';
+      save.textContent='导出 WAV';
+      li.append(save);
+    }
     const pinnedList = get('[data-pinned-tracks]');
     const customList = get('[data-custom-tracks]');
     function place() {
@@ -208,14 +271,37 @@ export function bindMusicPlayer(root) {
     tracks.push(track);
     choices.push(button);
     bindChoice(button, next);
-    if (autoplay) change(next, true);
+    filterTracks();
+    if (autoplay) { filter.value=''; filterTracks(); change(next, true); }
   }
   bindCustomMusic(root, track => addCustomTrack(track, false, true));
   readPinnedTracks().then(saved => {
     saved.forEach(track => addCustomTrack(track, true));
   }).catch(() => {});
   seek.addEventListener('input', () => { if (!seek.disabled) audio.currentTime = Number(seek.value); });
-  get('[data-loop]').addEventListener('change', event => { audio.loop = event.target.checked; });
+  mode.onchange=()=>{
+    audio.loop=mode.value==='one';
+    try{localStorage.setItem('juren.music.mode',mode.value);}catch{}
+  };
+  try{
+    const saved=localStorage.getItem('juren.music.mode');
+    if(['one','random','all','stop'].includes(saved))mode.value=saved;
+  }catch{}
+  audio.loop=mode.value==='one';
+  const files=get('[data-audio-file]');
+  get('[data-import-audio]').onclick=()=>files.click();
+  files.onchange=()=>{
+    let count=0;
+    for(const file of files.files){
+      if(!/\.(mp3|m4a|wav|ogg|flac|aac|opus|webm)$/i.test(file.name)||!file.size)continue;
+      addCustomTrack({id:crypto.randomUUID(),title:file.name.replace(/\.[^.]+$/,''),origin:'本地音频',blob:file});
+      count++;
+    }
+    files.value='';
+    filter.value='';
+    filterTracks();
+    status.textContent=count?'已加入 '+count+' 首本地音频，固定后可在此设备复用。':'请选择 MP3、M4A、WAV 等音频文件。';
+  };
   for (const event of ['timeupdate','durationchange','loadedmetadata','emptied']) audio.addEventListener(event, updateTime);
   audio.addEventListener('playing', () => {
     play.textContent = '暂停';
@@ -223,6 +309,7 @@ export function bindMusicPlayer(root) {
   });
   audio.addEventListener('pause', () => { play.textContent = '播放'; });
   audio.addEventListener('ended', () => {
+    if(mode.value!=='stop'){ change(nextTrack(),true); return; }
     play.textContent = '播放';
     status.textContent = '《' + tracks[index].title + '》播放完毕。';
   });
@@ -232,7 +319,7 @@ export function bindMusicPlayer(root) {
   });
   if ('mediaSession' in navigator) {
     for (const [event, handler] of Object.entries({
-      play:start, pause:()=>audio.pause(), stop, previoustrack:()=>change(index-1,true), nexttrack:()=>change(index+1,true),
+      play:start, pause:()=>audio.pause(), stop, previoustrack:()=>change(index-1,true), nexttrack:()=>change(nextTrack(),true),
     })) {
       try { navigator.mediaSession.setActionHandler(event,handler); }
       catch { /* Optional controls vary across browsers. */ }

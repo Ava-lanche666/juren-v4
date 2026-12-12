@@ -1,6 +1,6 @@
 import {initFog,syncFog} from './fog.js?v=82';
 import { calendarHTML, savedMode, modes, moveDate, slotAt } from './calendar.js?v=82';
-import {initGlass,syncGlass} from './refraction.js?v=82';
+import {initGlass,syncGlass} from './refraction.js?v=83';
 import {prefs, initPreferences, settingsNav, showSettings, selectGroup, studyDefaults, visuals, glaze} from './preferences.js?v=82';
 import { openMoments } from './moments.js?v=79';
 import { repeatDates, weekSummary } from './week-tools.js?v=77';
@@ -9,7 +9,7 @@ import { makeDayPlans } from './day-plan.js?v=61';
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { bindMusicDock } from './music-dock.js?v=77';
+import { bindMusicDock } from './music-dock.js?v=83';
 import { bindDockLens } from './dock-lens.js?v=65';
 import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=72';
 import * as store from './store.js?v=79';
@@ -114,7 +114,9 @@ let deferredInstall = null;
 let levelUpTimer = null;
 let levelUpReturnFocus = null;
 const savedFocusMinutes = nextFocusMinutes;
+import { classics, quoteDeck } from './quotes.js?v=83';
 const MOTIVATION_QUOTES = [
+  ...classics,
   { text: '世上无难事，只要肯登攀。', author: '毛泽东', work: '《水调歌头·重上井冈山》', url: 'https://cpc.people.com.cn/n1/2025/1102/c443712-40594863.html' },
   { text: '一万年太久，只争朝夕。', author: '毛泽东', work: '《满江红·和郭沫若同志》', url: 'https://zhouenlai.people.com.cn/n1/2020/1229/c409117-31983180.html' },
   { text: '雄关漫道真如铁，而今迈步从头越。', author: '毛泽东', work: '《忆秦娥·娄山关》', url: 'https://cpc.people.com.cn/n1/2026/1024/c443712-40820665.html' },
@@ -139,6 +141,7 @@ const MOTIVATION_QUOTES = [
   { text: '会当凌绝顶，一览众山小。', author: '杜甫', work: '《望岳》', url: 'https://paper.people.com.cn/rmrbhwb/html/2016-01/15/content_1647882.htm' },
 ];
 
+const drawQuote = quoteDeck(MOTIVATION_QUOTES.length);
 const ui = {
   view: 'timeline',
   weekStart: startOfWeek(new Date()),
@@ -168,7 +171,7 @@ const ui = {
   aiStatus: { checked: false, ok: false, llm: false, model: null },
   weatherBusy: false,
   focus: { remaining: savedFocusMinutes * 60, running: false, timer: null, total: savedFocusMinutes * 60 },
-  quoteIndex: Math.floor(Math.random() * MOTIVATION_QUOTES.length),
+  quoteIndex: drawQuote(),
   quoteSwapping: false,
   lockTimer: null,
   clockTimer: null,
@@ -902,26 +905,40 @@ function focusStripHTML() {
 }
 
 function motivationQuoteContentHTML(quote) {
-  return `<span class="motivation-kicker">今日一句 · 砥砺前行</span><blockquote>${esc(quote.text)}</blockquote>
-    <figcaption>— ${esc(quote.author)} <a href="${quote.url}" target="_blank" rel="noopener noreferrer" title="查看原文出处">${esc(quote.work)}</a></figcaption>`;
+  return `<blockquote>${esc(quote.text)}</blockquote>
+    <figcaption>— ${esc(quote.author)} ${quote.url ? `<a href="${quote.url}" target="_blank" rel="noopener noreferrer" title="查看原文出处">${esc(quote.work)}</a>` : esc(quote.work)}</figcaption>`;
+}
+
+function isFavoriteQuote(){
+  return state.meta.favoriteQuotes?.includes(MOTIVATION_QUOTES[ui.quoteIndex].text) || false;
+}
+function updateQuoteButton(){
+  const button=$('[data-action="favorite-quote"]');
+  if(!button)return;
+  button.textContent=isFavoriteQuote()?'已收藏':'收藏';
+  button.setAttribute('aria-pressed',String(isFavoriteQuote()));
 }
 
 function motivationQuoteHTML() {
   return `<figure class="motivation-quote">
     <span class="fracture-skin" aria-hidden="true"></span>
-    <span class="motivation-star" aria-hidden="true">★</span>
+    <header class="quote-head">
+      <span class="motivation-kicker">今日一句</span>
+      <button type="button" data-action="favorite-quote" aria-pressed="${isFavoriteQuote()}">${isFavoriteQuote()?'已收藏':'收藏'}</button>
+      <button class="motivation-next" data-action="next-quote" type="button" aria-label="换一句名言">换一句</button>
+    </header>
     <div class="motivation-copy" aria-live="polite">${motivationQuoteContentHTML(MOTIVATION_QUOTES[ui.quoteIndex])}</div>
-    <button class="motivation-next" data-action="next-quote" type="button" aria-label="换一句名言">换一句</button>
   </figure>`;
 }
 
 async function flipMotivationQuote() {
   if (ui.quoteSwapping || MOTIVATION_QUOTES.length < 2) return;
-  const nextIndex = (ui.quoteIndex + 1 + Math.floor(Math.random() * (MOTIVATION_QUOTES.length - 1))) % MOTIVATION_QUOTES.length;
+  const nextIndex = drawQuote(ui.quoteIndex);
   const card = $('.motivation-quote');
   const copy = card?.querySelector('.motivation-copy');
   const update = () => {
     ui.quoteIndex = nextIndex;
+    updateQuoteButton();
     if (copy?.isConnected) copy.innerHTML = motivationQuoteContentHTML(MOTIVATION_QUOTES[nextIndex]);
   };
   if (!card || !copy) {
@@ -1088,7 +1105,91 @@ function bindReflections() {
   document.addEventListener('pointermove',reflect,{passive:true});
 }
 
+function openFinder(){
+  if(!state || $('#sheet').open || !$('#documentTool').hidden || !$('#levelUp').hidden)return;
+  const tools=[
+    ['新日程','add-event'],['手写计算器','study-calculator'],['文档转换','study-converter'],
+    ['识别通知','open-import'],['音乐室 CHIMERA','music'],['拾光','moments'],
+    ['天气与位置','city'],['学习教练','coach'],['错题本','book'],['设置与扩展','settings']
+  ];
+  openSheet({title:'搜索聚仁',kicker:'本机搜索',body:`
+    <div class="finder">
+      <input class="input" type="search" autocomplete="off" placeholder="搜索日程、错题、名言或工具" aria-label="搜索聚仁">
+      <div class="finder-results"></div>
+    </div>`});
+  const input=$('.finder input'), list=$('.finder-results');
+  function refresh(){
+    const terms=input.value.trim().toLowerCase().split(/\s+/);
+    const matches=value=>terms.every(term=>value.toLowerCase().includes(term));
+    list.replaceChildren();
+    function row(title,hint,run){
+      const button=document.createElement('button');
+      button.type='button';
+      button.innerHTML=`<span>${esc(title)}</span><small>${esc(hint)}</small>`;
+      button.onclick=async()=>{
+        closeSheet();
+        try{await run();}catch(error){showToast(error.message,'error');}
+      };
+      list.append(button);
+    }
+    for(const [label,key] of tools){
+      if(!matches(label))continue;
+      row(label,'打开',()=>{
+        if(key==='music'){
+          if($('#musicPanel').classList.contains('is-minimized'))$('#musicDisc').click();
+          return;
+        }
+        if(key==='city')return openCitySheet();
+        if(['coach','book','settings'].includes(key))return navigate(key);
+        return handleAction(key);
+      });
+    }
+    if(!terms[0])return;
+    for(const e of state.events){
+      if(matches([e.title,e.date,e.location,e.start,e.note].join(' ')))row(e.title,e.date+' · '+e.start,()=>openEventSheet(e));
+    }
+    for(const q of state.questions){
+      if(matches([q.no,q.text,q.subject,q.errorType].join(' ')))row((q.text||'图片题').slice(0,84),'错题 · '+q.subject,()=>openQuestionSheet(q.id));
+    }
+    MOTIVATION_QUOTES.forEach((q,i)=>{
+      if(matches([q.text,q.author,q.work,state.meta.favoriteQuotes?.includes(q.text)?'收藏':''].join(' ')))row(q.text,q.author+' '+q.work,()=>{
+        ui.quoteIndex=i;
+        navigate('timeline');
+        $('.motivation-quote')?.scrollIntoView({block:'center'});
+      });
+    });
+    if(!list.children.length)list.textContent='没有找到匹配项，试试更短的关键词。';
+  }
+  input.oninput=refresh;
+  input.onkeydown=event=>{
+    if(event.isComposing)return;
+    if(event.key==='Enter')list.firstElementChild?.click();
+    if(event.key==='ArrowDown'){event.preventDefault();list.firstElementChild?.focus();}
+  };
+  list.onkeydown=event=>{
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      event.preventDefault();
+      const next=event.key==='ArrowDown'?event.target.nextElementSibling:event.target.previousElementSibling;
+      (next||input).focus();
+    }
+  };
+  refresh();
+  input.focus();
+}
+
 function bindGlobalEvents() {
+  const finderButton=$('#openFinder');
+  if(finderButton){
+    finderButton.innerHTML=icon('search',18)+'<span>搜索</span><kbd>⌘ K</kbd>';
+    if(!/Mac|iPhone|iPad/.test(navigator.platform))$('#openFinder kbd').textContent='Ctrl K';
+    finderButton.onclick=openFinder;
+  }
+  window.addEventListener('keydown',event=>{
+    if(state && (event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k'){
+      event.preventDefault();
+      openFinder();
+    }
+  });
   bindReflections();
   bindMusicDock();
   bindDockLens($('.bottom-nav'), navigate);
@@ -1286,20 +1387,16 @@ function timelineHTML() {
   return `
     <section class="view timeline-page">
       ${calendar.markup}
-      <div class="cal-extras">
-        <button type="button" data-action="open-import">${icon('scan',17)} 识别通知</button>
-        <button type="button" data-action="go-coach-photo">${icon('book',17)} 拍照录错题</button>
-        <button type="button" data-action="cal-overview">${icon('target',17)} 今日计划</button>
-      </div>
-      <section class="study-launcher" aria-labelledby="studyLauncherTitle">
-        <h3 id="studyLauncherTitle">学习工具</h3>
-        <div class="study-launcher-buttons">
-          <button class="btn btn--soft" type="button" data-action="moments">${icon('spark',17)} 拾光</button>
-          <button class="btn btn--soft" type="button" data-action="daily-focus">${icon('timer',16)} 专注舱</button>
-          <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
-          <button class="btn btn--soft" type="button" data-action="study-converter" aria-controls="documentTool">${icon('upload', 16)} 文档转换</button>
-        </div>
-      </section>
+      <nav class="cal-extras quick-tools" aria-label="常用工具">
+        <button type="button" data-action="open-import">${icon('scan',19)}识别通知</button>
+        <button type="button" data-action="go-coach-photo">${icon('book',19)}拍照录题</button>
+        <button type="button" data-action="study-calculator"><b aria-hidden="true">±</b>计算器</button>
+        <button type="button" data-action="study-converter" aria-controls="documentTool">${icon('upload',19)}文档转换</button>
+        <button type="button" data-action="moments">${icon('spark',19)}拾光</button>
+        <button type="button" data-action="daily-focus">${icon('timer',19)}专注舱</button>
+        <button type="button" data-action="cal-overview">${icon('target',19)}今日计划</button>
+        <button type="button" data-action="quick-weather">${weatherIcon(2,19)}天气</button>
+      </nav>
       ${focusStripHTML()}
       <div class="hero-grid">
         ${nextCard}
@@ -3150,6 +3247,9 @@ async function handleAction(action, ds = {}, el = null) {
       else showToast('已完成，可在今日计划中撤销');
       break;
     }
+    case 'quick-weather':
+      openCitySheet();
+      break;
     case 'moments':
       openMoments(state, openSheet, store.flush, showToast, openEventSheet);
       break;
@@ -3260,6 +3360,18 @@ async function handleAction(action, ds = {}, el = null) {
     case 'focus-reset':
       resetFocus();
       break;
+    case 'favorite-quote': {
+      if(ui.quoteSwapping)break;
+      const favorites=new Set(state.meta.favoriteQuotes||[]);
+      const text=MOTIVATION_QUOTES[ui.quoteIndex].text;
+      if(favorites.has(text))favorites.delete(text);
+      else favorites.add(text);
+      state.meta.favoriteQuotes=[...favorites];
+      updateQuoteButton();
+      store.persistSoon();
+      showToast(favorites.has(text)?'已收藏，可在搜索中输入“收藏”查看':'已取消收藏');
+      break;
+    }
     case 'next-quote':
       await flipMotivationQuote();
       break;

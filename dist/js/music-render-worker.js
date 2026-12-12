@@ -142,8 +142,17 @@ function renderQuick(melody,duration,nasal,progress) {
   return output;
 }
 
-async function render(bytes, {nasal = false, mode = 'auto', words = '', preview = false} = {}, progress) {
+async function render(bytes, {nasal = false, mode = 'auto', words = '', preview = false, tempo = 100, transpose = 0} = {}, progress) {
   let { melody, duration, hasLyrics } = await melodyFrom(bytes);
+  const speed=Math.min(130,Math.max(70,Number(tempo)||100))/100;
+  const shift=Math.round(Math.min(12,Math.max(-12,Number(transpose)||0)));
+  duration/=speed;
+  for (const note of melody) {
+    note.time/=speed;
+    note.beats/=speed;
+    note.gap/=speed;
+    note.midi=Math.min(88,Math.max(42,note.midi+shift));
+  }
   let lyricCount = 0;
   let excerpt = false;
   if (mode === 'custom') {
@@ -157,6 +166,7 @@ async function render(bytes, {nasal = false, mode = 'auto', words = '', preview 
     hasLyrics = true;
     lyricCount = notes.filter(note=>!note.melisma).length;
   }
+  if (!preview && duration > maxSeconds) throw Error('降速后超过 6 分钟，请提高速度或先试听。');
   if (preview && duration > 15) {
     melody = melody.filter(note => note.time < 15).map(note => ({...note, beats:Math.min(note.beats,15-note.time)}));
     melody.at(-1).gap = Infinity;
