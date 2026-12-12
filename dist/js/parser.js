@@ -244,7 +244,9 @@ function addMinutesToHHMM(hhmm, delta) {
 export function guessCategory(text) {
   const t = normalizeText(text);
   if (/截止|ddl|deadline|提交|交作业|报名|缴费|上传|截止日期/i.test(t)) return 'deadline';
-  if (/考试|测验|测试|小测|期中|期末|补考|随堂/i.test(t)) return 'exam';
+  if (/考试|测验|测试|小测|补考/.test(t)) return 'exam';
+  if (/复习|预习|自习|刷题|习题课|随堂练习/.test(t)) return 'course';
+  if (/期中|期末/.test(t)) return 'exam';
   if (/组会|例会|开会|会议|面试|答辩|讨论|班会|宣讲/i.test(t)) return 'meeting';
   if (/英语角|读书会|分享会|观影|茶话会/i.test(t)) return 'activity';
   if (/上课|课程|讲座|实验|培训|课堂|习题课|高数|线代|英语|物理|化学|程序设计|数据结构|电路|概率|离散|思政|体育|微积分|线性代数/i.test(t)) return 'course';

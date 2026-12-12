@@ -1,9 +1,10 @@
+import { repeatDates, weekSummary } from './week-tools.js?v=77';
 import { makeDayPlans } from './day-plan.js?v=61';
 /* 聚仁 · 应用主逻辑
  * 单页 PWA，无构建依赖。视图用模板字符串渲染，交互用事件委托。
  */
 
-import { bindMusicDock } from './music-dock.js?v=71';
+import { bindMusicDock } from './music-dock.js?v=77';
 import { bindDockLens } from './dock-lens.js?v=65';
 import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=72';
 import * as store from './store.js?v=50';
@@ -449,6 +450,7 @@ async function enterApp() {
   $('#createPass').value = '';
   $('#createPass2').value = '';
   ui.weekStart = startOfWeek(new Date());
+  ui.selectedDay = todayISO();
   ui.wrongMode = false;
   ui.typing = false;
   ui.busy = false;
@@ -737,6 +739,10 @@ function checkDueAlarms() {
     if (at <= now && now - at < 15 * 60000) {
       const importance = IMPORTANCE[ev.importance] || IMPORTANCE.normal;
       showToast(`提醒 · ${ev.start} ${ev.title}${ev.location ? ` @ ${ev.location}` : ''}（${importance.label}）`);
+      if (notificationSupported() && Notification.permission === 'granted') {
+        showEventNotification(ev);
+        continue;
+      }
       if (navigator.vibrate) navigator.vibrate(ev.importance === 'critical' ? [180, 80, 180] : [120]);
       ev.alarmFiredAt = new Date().toISOString();
       store.persistSoon();
@@ -773,7 +779,8 @@ function scheduleEventAlarms() {
 async function showEventNotification(ev) {
   if (!state || isNativeApp() || !notificationSupported()) return;
   if (Notification.permission !== 'granted') return;
-  if (ev.done || ev.alarmFiredAt) return;
+  if (ev.done || ev.alarmFiredAt || !state.events.includes(ev)) return;
+  ev.alarmFiredAt = new Date().toISOString();
   const importance = IMPORTANCE[ev.importance] || IMPORTANCE.normal;
   const title = `聚仁 · ${importance.label}日程`;
   const body = `${ev.start} ${ev.title}${ev.location ? ` · ${ev.location}` : ''}`;
@@ -797,8 +804,7 @@ async function showEventNotification(ev) {
   } catch {
     try { new Notification(title, options); } catch { /* 浏览器限制 */ }
   }
-  ev.alarmFiredAt = new Date().toISOString();
-  store.persistSoon();
+  if (state?.events.includes(ev)) store.persistSoon();
 }
 
 async function testNotification() {
@@ -961,6 +967,7 @@ async function lockApp(auto = false) {
   closeDocumentTool(false,true);
   clearTimeout(ui.lockTimer);
   clearInterval(ui.clockTimer);
+  clearAlarmTimers();
   clearInterval(ui.focus.timer);
   ui.focus.running = false;
   ui.focus.timer = null;
@@ -1008,7 +1015,7 @@ function bindGlobalEvents() {
   });
   $('#lockBtn').addEventListener('click', () => lockApp());
   $('#mobileLock').addEventListener('click', () => lockApp());
-  $('#quickAddBtn').addEventListener('click', () => openEventSheet());
+  $('#quickAddBtn').addEventListener('click', openSelectedDay);
   $('#weatherChip').addEventListener('click', openCitySheet);
   $('#sheetClose').addEventListener('click', closeSheet);
   $('#documentToolClose').addEventListener('click', () => closeDocumentTool());
@@ -1048,7 +1055,7 @@ function bindGlobalEvents() {
     if (VIEW_TITLES[v] && v !== ui.view) navigate(v, true);
   });
   document.addEventListener('paste', (event) => {
-    if (!state || !$('#sheet').open || ui.importTab !== 'image') return;
+    if (!state || !$('#sheet').open || !$('#importImageInput')) return;
     const item = [...(event.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
     if (!item) return;
     const file = item.getAsFile();
@@ -1104,8 +1111,15 @@ function nextCountdownHTML() {
 }
 
 function loadOfDay(iso) {
-  const events = state.events.filter((e) => e.date === iso);
-  const minutes = events.reduce((sum, e) => sum + Math.max(15, minutesOf(e.end) - minutesOf(e.start)), 0);
+  const events = state.events.filter((e) => e.date === iso).sort((a,b) => a.start.localeCompare(b.start));
+  let minutes = 0;
+  let occupiedUntil = 0;
+  for (const event of events) {
+    const start = minutesOf(event.start);
+    const end = Math.min(1440, Math.max(start + 15, minutesOf(event.end || event.start)));
+    minutes += Math.max(0, end - Math.max(occupiedUntil, start));
+    occupiedUntil = Math.max(occupiedUntil, end);
+  }
   const pct = Math.min(100, Math.round((minutes / MAX_DAY_MINUTES) * 100));
   return {
     count: events.length,
@@ -1135,7 +1149,7 @@ function timelineHTML() {
   const weekEvents = state.events.filter((e) => e.date >= startISO && e.date <= endISO);
   const plans = weekEvents.length > 1 ? makeDayPlans(state.events, { start, studyWindow:state.profile.studyWindow }) : [];
   const deadlines = weekEvents.filter((e) => e.category === 'deadline').length;
-  const conflicts = findConflicts(weekEvents);
+  const conflicts = findConflicts(weekEvents.filter(event => !event.done));
   const isCurrentWeek = toISODate(startOfWeek(new Date())) === startISO;
   const selectedDate = days.some(d => toISODate(d) === ui.selectedDay) ? ui.selectedDay : (isCurrentWeek ? todayISO() : startISO);
   const todayLoad = loadOfDay(todayISO());
@@ -1153,7 +1167,7 @@ function timelineHTML() {
   const headline = isCurrentWeek ? `第 ${isoWeek(start)} 周` : `${fmtShort(startISO)} — ${fmtShort(endISO)}`;
   const summary = weekEvents.length
     ? `${weekEvents.length} 个日程 · ${deadlines} 个截止 · ${conflicts.length ? `${conflicts.length} 处时间冲突` : '没有冲突'}`
-    : '本周暂无安排';
+    : isCurrentWeek ? '本周暂无安排' : '这一周暂无安排';
 
   const nextCard = next ? `
     <article class="next-card">
@@ -1174,12 +1188,12 @@ function timelineHTML() {
     </article>` : `
     <article class="next-card">
       <span class="fracture-skin" aria-hidden="true"></span>
-      <p class="eyebrow eyebrow--light">接下来</p>
+      <p class="eyebrow eyebrow--light">今日安排</p>
       <div class="next-empty">
         <h3>${tasks.length && complete === tasks.length ? '今天的计划已完成' : '接下来，想学什么？'}</h3>
         <p>${due ? `有 ${due} 道错题等你复习` : '挑一件事，给它留出时间。'}</p>
       </div>
-      <button class="btn btn--sm btn--ghost next-add-button" data-action="add-event" type="button">${icon('plus', 14)} 添加日程</button>
+      <button class="next-add-button" data-action="add-event-day" data-date="${today}" type="button">${icon('plus', 14)} 添加日程</button>
     </article>`;
 
   return `
@@ -1251,6 +1265,7 @@ function timelineHTML() {
           <button class="btn btn--ghost btn--icon week-btn" data-action="week-next" type="button" aria-label="下一周">${icon('chevronRight', 16)}</button>
           <button class="btn btn--ghost btn--sm week-today" data-action="week-today" type="button">本周</button>
         </div>
+        <button class="btn btn--soft week-report" type="button" data-action="week-report">${icon('calendar',16)} 每周回顾</button>
         <div class="layer-chips">
           <span class="layer-label">并行层</span>
           <button class="chip-toggle" data-action="toggle-layer" data-layer="weather" aria-pressed="${state.modules.weather}" type="button">天气</button>
@@ -1905,6 +1920,37 @@ async function sendChat() {
    错题本
    ========================================================= */
 
+function openWeekReport(start) {
+  const days = weekSummary(state, start);
+  const sum = key => days.reduce((total, day) => total + day[key], 0);
+  const peak = Math.max(1, ...days.map(day => day.minutes));
+  const date = days[0].date;
+  openSheet({
+    title: '每周回顾',
+    kicker: '学习记录',
+    body: `<div class="week-insight">
+      <div class="report-nav">
+        <button type="button" data-action="report-step" data-date="${date}" data-days="-7" aria-label="回顾上一周">${icon('chevronLeft',18)}</button>
+        <b aria-live="polite">${date.replaceAll('-', '.')} — ${fmtShort(days[6].date)}</b>
+        <button type="button" data-action="report-step" data-date="${date}" data-days="7" aria-label="回顾下一周">${icon('chevronRight',18)}</button>
+      </div>
+      <div class="report-totals">
+        <div>专注分钟<strong>${sum('minutes')}</strong></div>
+        <div>日程完成<strong>${sum('done')} / ${sum('total')}</strong></div>
+        <div>复习次数<strong>${sum('reviews')}</strong></div>
+      </div>
+      <table><thead><tr><th>日期</th><th>专注（分）</th><th>完成</th><th>做对 / 复习</th></tr></thead>
+        <tbody>${days.map(day => `<tr class="${isToday(day.date) ? 'report-today' : ''}">
+          <th scope="row">${day.label}</th>
+          <td><span class="minute-bar" style="--fraction:${day.minutes / peak * 100}%">${day.minutes}</span></td>
+          <td>${day.done} / ${day.total}</td><td>${day.correct} / ${day.reviews}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+      <p>${sum('reviews') ? `本周复习做对 ${sum('correct')} 次，另有 ${sum('reviews') - sum('correct')} 次选择了明天再练。` : '本周还没有复习记录。'} 专注时长按已完成的计时统计。</p>
+    </div>`,
+  });
+}
+
 function todayTasks() {
   const today = todayISO();
   return state.events.filter(event => event.date === today)
@@ -2361,6 +2407,14 @@ function saveOnboarding(skip = false) {
   showToast(skip ? '先跳过，之后可以在设置里补全' : '记忆已建立');
 }
 
+function openSelectedDay() {
+  const first = toISODate(ui.weekStart);
+  const last = toISODate(addDays(ui.weekStart, 6));
+  const date = ui.view === 'timeline' && ui.selectedDay >= first && ui.selectedDay <= last
+    ? ui.selectedDay : todayISO();
+  openEventSheet(null, { date });
+}
+
 function openEventSheet(existing = null, defaults = {}) {
   const date = defaults.date || todayISO();
   const nextQuarter = Math.min(1439, Math.ceil(currentTimeMinutes() / 15) * 15);
@@ -2400,6 +2454,16 @@ function openEventSheet(existing = null, defaults = {}) {
           <select id="evAlarm">${ALARM_OPTIONS.map((o) => `<option value="${o.value}" ${Number(ev.alarm) === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
         </label>
       </div>
+      ${isEdit ? '' : `<div class="repeat-fields">
+        <label class="field"><span>重复</span><select id="evRepeat">
+          <option value="once">不重复</option><option value="weekly">每周</option>
+          <option value="weekdays">周一至周五</option><option value="daily">每天</option>
+        </select></label>
+        <label class="field" id="repeatCountField" hidden><span>总次数（含首次）</span>
+          <input id="evCount" type="number" min="2" max="30" value="4" inputmode="numeric" disabled>
+        </label>
+        <p id="repeatPreview" aria-live="polite" hidden></p>
+      </div>`}
       <label class="field"><span>地点（可选）</span><input id="evLocation" value="${esc(ev.location || '')}" placeholder="A301 / 线上"></label>
       ${isEdit ? `<label class="event-status"><input type="checkbox" id="evDone" ${ev.done ? 'checked' : ''}> 已完成</label>` : ''}
       <label class="field"><span>备注（可选）</span><textarea id="evNotes" placeholder="要带的东西、和谁一起、临时变化…">${esc(ev.notes || '')}</textarea></label>
@@ -2424,6 +2488,24 @@ function openEventAt(rail, event) {
   const start = hhmmOf(minutes);
   const end = hhmmOf(Math.min(1439, minutes + 60));
   openEventSheet(null, { date: rail.dataset.date, start, end });
+}
+
+function eventDates() {
+  return repeatDates($('#evDate').value, $('#evRepeat')?.value || 'once', Number($('#evCount')?.value));
+}
+
+function updateRepeatPreview() {
+  if (!$('#evRepeat')) return;
+  const single = $('#evRepeat').value === 'once';
+  $('#repeatCountField').hidden = single;
+  $('#evCount').disabled = single;
+  const preview = $('#repeatPreview');
+  preview.hidden = single;
+  if (single) return;
+  const dates = eventDates();
+  preview.textContent = dates.length
+    ? `${fmtDate(dates[0], true)} 至 ${fmtDate(dates.at(-1), true)}，共 ${dates.length} 次。每次可单独修改或删除。`
+    : '请选择日期，填写 2 至 30 的整数。';
 }
 
 function saveEventForm(form) {
@@ -2458,22 +2540,24 @@ function saveEventForm(form) {
     Object.assign(existing, payload);
     showToast('日程已更新');
   } else {
-    state.events.push({
-      id: id('ev'),
-      ...payload,
-      source: 'manual',
-      alarmFiredAt: null,
-      done: false,
-      createdAt: new Date().toISOString(),
-    });
-    showToast('已放进时间轴');
+    const dates = eventDates();
+    if (!dates.length) { showToast('请检查重复次数和日期', 'error'); return; }
+    const additions = dates.filter(day => !state.events.some(event =>
+      event.date === day && event.title === title && event.start === start && event.end === end
+    )).map(day => ({
+      ...payload, date:day, id:id('ev'), source:'manual',
+      alarmFiredAt:null, createdAt:new Date().toISOString(),
+    }));
+    if (!additions.length) { showToast('相同时间已有同名日程', 'error'); return; }
+    state.events.push(...additions);
+    payload.date = additions[0].date;
+    const skipped = dates.length - additions.length;
+    showToast(`已添加 ${additions.length} 项日程${skipped ? `，跳过 ${skipped} 项重复` : ''}`);
   }
-  store.persistSoon(0);
+  store.flush().catch(() => showToast('保存失败，请检查本机剩余空间', 'error'));
   if (!payload.done && payload.alarm > 0) requestNotificationPermission();
-  if (ui.view === 'timeline') {
-    ui.weekStart = startOfWeek(parseLocal(date, start));
-    ui.selectedDay = date;
-  }
+  ui.weekStart = startOfWeek(parseLocal(payload.date, start));
+  ui.selectedDay = payload.date;
   scheduleEventAlarms();
   closeSheet();
   renderShell();
@@ -2526,7 +2610,7 @@ function importPanelHTML() {
     return `
       <div class="import-box">
         <label class="dropzone ${ui.importImage ? 'has-image' : ''}" for="importImageInput">
-          ${ui.importImage ? `<img src="${ui.importImage}" alt="待识别的截图">` : `${icon('scan', 26)}<b>粘贴或放一张通知截图</b><small>课表、群通知、教务系统截图都可以<br>支持 Ctrl/⌘+V；识别需要模型网关，本地可先粘贴文字</small>`}
+          ${ui.importImage ? `<img src="${ui.importImage}" alt="待识别的截图">` : `${icon('scan', 26)}<b>粘贴或放一张通知截图</b><small>课表、群通知、教务系统截图都可以<br>支持 Ctrl/⌘+V · ${state.profile.settings.aiMode === 'server' ? '使用已配置的模型网关' : '本机识别，首次使用需加载模型'}</small>`}
         </label>
         <input id="importImageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         <div class="import-tools">
@@ -2609,11 +2693,17 @@ function parseImportDraft() {
 
 function doImport() {
   if (!ui.pendingImports.length) return;
-  let added = 0;
+  const invalid = ui.pendingImports.findIndex(item => !item.title?.trim() || !item.date ||
+    !item.start || !item.end || minutesOf(item.end) < minutesOf(item.start));
+  if (invalid !== -1) {
+    showToast(`请检查第 ${invalid + 1} 项的标题、日期和起止时间`, 'error');
+    $$('.preview-item')[invalid]?.scrollIntoView({block:'center'});
+    return;
+  }
+  const addedDates = [];
   let skipped = 0;
   for (const item of ui.pendingImports) {
-    if (!item.title || !item.date || !item.start) continue;
-    const dup = state.events.some((e) => e.date === item.date && e.start === item.start && e.title === item.title);
+    const dup = state.events.some((e) => e.date === item.date && e.start === item.start && e.end === item.end && e.title === item.title);
     if (dup) { skipped++; continue; }
     state.events.push({
       id: id('ev'),
@@ -2632,23 +2722,17 @@ function doImport() {
       done: false,
       createdAt: new Date().toISOString(),
     });
-    added++;
+    addedDates.push(item.date);
   }
-  store.persistSoon(0);
+  if (!addedDates.length) { showToast('这些日程已存在，无需重复导入'); return; }
+  ui.selectedDay = addedDates.sort()[0];
+  ui.weekStart = startOfWeek(parseLocal(ui.selectedDay));
+  ui.pendingImports = [];
+  store.flush().catch(() => showToast('导入未保存，请检查本机剩余空间', 'error'));
   scheduleEventAlarms();
   closeSheet();
-  renderShell();
-  if (ui.view !== 'timeline') navigate('timeline');
-  const weekHas = state.events.some((e) => e.date >= toISODate(ui.weekStart) && e.date <= toISODate(addDays(ui.weekStart, 6)));
-  if (!weekHas && ui.pendingImports[0]?.date) {
-    ui.weekStart = startOfWeek(new Date(`${ui.pendingImports[0].date}T00:00:00`));
-    renderView();
-  } else if (ui.view === 'timeline') {
-    renderView();
-  }
-  window.scrollTo({ top: 0, behavior: 'auto' });
-  if (!weekHas) showToast(`已导入 ${added} 个日程，已跳到最近的导入周`);
-  else showToast(`已导入 ${added} 个日程${skipped ? `，跳过 ${skipped} 个重复` : ''}`);
+  navigate('timeline');
+  showToast(`已导入 ${addedDates.length} 个日程${skipped ? `，跳过 ${skipped} 个重复` : ''}`);
 }
 
 /* ---------------- 错题卡 ---------------- */
@@ -2696,11 +2780,15 @@ function openQuestionSheet(qid) {
     </div>`;
   openSheet({ title: `错题 #${String(q.no || 0).padStart(3, '0')}`, kicker: `${q.subject} / ${q.errorType || '未标注错因'}`, body });
   showQuestionMath($('#questionDetailText'), q.text);
+  showQuestionMath($('.answer-box p'), q.myAnswer || '');
+  showQuestionMath($('.answer-box--correct p'), q.correctAnswer || '');
 }
 
 function reviewQuestion(qid, result, practicing = false) {
   const q = state.questions.find((x) => x.id === qid);
   if (!q) return;
+  const last = q.reviews?.at(-1);
+  if (last && Date.now() - Date.parse(last.at) < 1500 && last.result === result) return;
   const good = result === 'good';
   q.mastery = Math.max(5, Math.min(96, (masteryOf(q) || 30) + (good ? 12 : -5)));
   q.reviews = q.reviews || [];
@@ -2815,8 +2903,11 @@ function readImageFile(file) {
     showToast('图片超过 10MB，请压缩后再试', 'error');
     return;
   }
+  const input = $('#importImageInput');
   const reader = new FileReader();
   reader.onload = () => {
+    if (!input?.isConnected || !$('#sheet').open) return;
+    ui.pendingImports = [];
     ui.importImage = reader.result;
     renderImportSheet();
     showToast('截图已放入，点「识别截图文字」');
@@ -2995,23 +3086,27 @@ function useLocation() {
 async function runOCR() {
   const box = $('#ocrStatus');
   if (!ui.importImage) { showToast('先选一张截图', 'error'); return; }
-  if (state.profile.settings.aiMode !== 'server') {
-    if (box) {
-      box.className = 'ocr-status is-error';
-      box.textContent = '截图识别需要模型网关。请先在「设置 → AI 引擎」切换到模型网关，或把通知文字直接粘到「粘贴文本」。';
-    }
-    return;
-  }
-  if (box) { box.className = 'ocr-status'; box.textContent = '正在识别截图，通常需要 5–20 秒…'; }
+  const button = $('[data-action="ocr-image"]');
+  if (!button || button.disabled) return;
+  const server = state.profile.settings.aiMode === 'server';
+  button.disabled = true;
+  box.className = 'ocr-status';
+  box.textContent = server ? '正在通过模型网关识别…' : '正在本机识别，首次使用需要加载模型…';
   try {
-    const text = await ai.extractTextFromImage(ui.importImage);
+    const text = server ? await ai.extractTextFromImage(ui.importImage)
+      : (await recognizeQuestion(ui.importImage)).text;
+    if (!box.isConnected || !$('#sheet').open) return;
+    if (!text?.trim()) throw new Error('没有识别出文字，请换一张清晰截图或粘贴原文');
     ui.importDraft = text;
     ui.pendingImports = parseScheduleText(text);
     ui.importTab = 'text';
     renderImportSheet();
     showToast(ui.pendingImports.length ? `识别到 ${ui.pendingImports.length} 个日程` : '已识别出文字，但没有找到时间');
   } catch (err) {
-    if (box) { box.className = 'ocr-status is-error'; box.textContent = `识别失败：${err.message}`; }
+    box.className = 'ocr-status is-error';
+    box.textContent = `识别失败：${err.message}`;
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -3021,6 +3116,13 @@ async function runOCR() {
 
 async function handleAction(action, ds = {}, el = null) {
   switch (action) {
+    case 'week-report':
+      openWeekReport(ui.weekStart);
+      break;
+    case 'report-step':
+      openWeekReport(addDays(parseLocal(ds.date), Number(ds.days)));
+      $(`.report-nav [data-days="${ds.days}"]`)?.focus({ preventScroll:true });
+      break;
     case 'daily-list':
       if (todayTasks().length) openTodayList();
       else openEventSheet();
@@ -3062,7 +3164,7 @@ async function handleAction(action, ds = {}, el = null) {
       if (dueQuestions()[0]?.id === ds.id) reviewQuestion(ds.id, ds.result, true);
       break;
     case 'add-event':
-      openEventSheet();
+      openSelectedDay();
       break;
     case 'open-event': {
       const ev = state.events.find((e) => e.id === ds.id);
@@ -3417,11 +3519,7 @@ async function handleAction(action, ds = {}, el = null) {
 }
 
 function handleViewClick(event) {
-  const nav = event.target.closest('[data-nav]');
-  if (nav) {
-    navigate(nav.dataset.nav);
-    return;
-  }
+  if (event.target.closest('[data-nav]')) return;
   const action = event.target.closest('[data-action]');
   if (action) {
     event.preventDefault();
@@ -3438,7 +3536,7 @@ function handleViewClick(event) {
 }
 
 function handleViewKeydown(event) {
-  if (event.target.id === 'chatInput' && event.key === 'Enter' && !event.shiftKey) {
+  if (event.target.id === 'chatInput' && event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault();
     sendChat();
     return;
@@ -3597,9 +3695,17 @@ function handleSheetClick(event) {
 }
 
 function handleSheetInput(event) {
+  if (['evRepeat', 'evCount', 'evDate'].includes(event.target.id)) updateRepeatPreview();
   const target = event.target;
   if (target.id === 'importText') {
     ui.importDraft = target.value;
+    if (ui.pendingImports.length) {
+      ui.pendingImports = [];
+      $('.import-preview').innerHTML = '<p class="sheet-note">原文已修改，请重新识别时间与地点。</p>';
+      const button = $('[data-action="do-import"]');
+      button.disabled = true;
+      button.textContent = '等待重新识别';
+    }
     return;
   }
   const field = target.dataset.previewField;
@@ -3611,6 +3717,7 @@ function handleSheetInput(event) {
 }
 
 async function handleSheetChange(event) {
+  if (['evRepeat', 'evCount', 'evDate'].includes(event.target.id)) updateRepeatPreview();
   const target = event.target;
   if (target.id === 'importImageInput') {
     const file = target.files?.[0];
@@ -3621,6 +3728,7 @@ async function handleSheetChange(event) {
     if (!file) return;
     try {
       const text = await file.text();
+      if (!target.isConnected || !$('#sheet').open) return;
       const isCSV = /\.csv$/i.test(file.name) || file.type.includes('csv');
       const events = isCSV ? parseCSV(text) : parseICS(text);
       if (!events.length) { showToast(isCSV ? 'CSV 里没有找到有效课表' : '这个 .ics 里没有找到日程', 'error'); return; }

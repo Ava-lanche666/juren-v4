@@ -8,7 +8,23 @@ export function bindMusicDock() {
   const viewport = window.visualViewport;
   let position, drag, suppressClick = false, playerReady = false;
 
+  const mobile = matchMedia('(max-width:980px)');
+  function dockDisc() {
+    drag = null;
+    suppressClick = false;
+    if (mobile.matches) {
+      document.querySelector('#mobileLock').before(disc);
+      disc.title = '打开音乐室';
+    } else {
+      panel.before(disc);
+      disc.title = '点击打开音乐室，拖动唱片可移动';
+    }
+  }
+  dockDisc();
+  mobile.addEventListener('change', dockDisc);
+
   function place(x, y) {
+    if (mobile.matches) return;
     const width = disc.offsetWidth, height = disc.offsetHeight;
     if (!width || !height) return;
     const left = viewport?.offsetLeft ?? 0, top = viewport?.offsetTop ?? 0;
@@ -31,7 +47,7 @@ export function bindMusicDock() {
   }
 
   disc.addEventListener('pointerdown', event => {
-    if (drag || event.button !== 0 || document.querySelector('#sheet')?.open) return;
+    if (mobile.matches || drag || event.button !== 0 || document.querySelector('#sheet')?.open) return;
     const rect = disc.getBoundingClientRect();
     drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: rect.left, y: rect.top, moved: false };
     suppressClick = false;
