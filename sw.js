@@ -3,8 +3,29 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v80';
+const CACHE = 'juren-shell-v81';
 const SHELL = [
+  './js/refraction.js?v=81.2',
+  './assets/atelier.css?v=81.2',
+  './js/preferences.js?v=81.2',
+  './assets/art/aurora-study.webp',
+  './assets/art/aurora.webp',
+  './assets/art/custom-study.webp',
+  './assets/art/custom.svg',
+  './assets/art/forest-study.webp',
+  './assets/art/forest.webp',
+  './assets/art/graphite-study.webp',
+  './assets/art/graphite.webp',
+  './assets/art/night-study.webp',
+  './assets/art/night.webp',
+  './assets/art/plum-study.webp',
+  './assets/art/plum.webp',
+  './assets/art/revolution-study.webp',
+  './assets/art/revolution.webp',
+  './assets/art/sky-study.webp',
+  './assets/art/sky.webp',
+  './assets/art/warm-study.webp',
+  './assets/art/warm.webp',
   './assets/prism.css?v=80',
   './js/tutor.js?v=80',
   './js/playroom.js?v=79',
@@ -41,7 +62,7 @@ const SHELL = [
   './index.html',
   './js/ai.js?v=80',
   './js/coach-local.js?v=80',
-  './js/app.js?v=80',
+  './js/app.js?v=81.2',
   './js/archive-reader.js?v=66',
   './js/archive-ui.js?v=66',
   './js/archive-worker.js?v=66',
@@ -77,7 +98,7 @@ const SHELL = [
   './js/store.js?v=79',
   './js/structured-ink.js?v=66',
   './js/study-tools.js?v=72',
-  './js/theme.js?v=63',
+  './js/theme.js?v=81.2',
   './js/vendor/inflate.mjs',
   './js/vendor/nerdamer.mjs',
   './js/wallpaper-colors.js?v=62',

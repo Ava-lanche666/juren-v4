@@ -1,0 +1,349 @@
+/* 聚仁 · 从同一组画面取景。主题按钮独立预览，不覆盖全页色板。 */
+:root[data-theme=warm], [data-theme-choice=warm] {
+  --landscape:url('./art/warm.webp');
+  --object-art:url('./art/warm-study.webp');
+  --scene-ink:#362110; --jewel:#85501c;
+}
+:root[data-theme=sky], [data-theme-choice=sky] {
+  --landscape:url('./art/sky.webp');
+  --object-art:url('./art/sky-study.webp');
+  --scene-ink:#092d4c; --jewel:#145996;
+}
+:root[data-theme=forest], [data-theme-choice=forest] {
+  --landscape:url('./art/forest.webp');
+  --object-art:url('./art/forest-study.webp');
+  --scene-ink:#102d28; --jewel:#196048;
+}
+:root[data-theme=night], [data-theme-choice=night] {
+  --landscape:url('./art/night.webp');
+  --object-art:url('./art/night-study.webp');
+  --scene-ink:#101537; --jewel:#314998;
+}
+:root[data-theme=aurora], [data-theme-choice=aurora] {
+  --landscape:url('./art/aurora.webp');
+  --object-art:url('./art/aurora-study.webp');
+  --scene-ink:#241b49; --jewel:#62429b;
+}
+:root[data-theme=graphite], [data-theme-choice=graphite] {
+  --landscape:url('./art/graphite.webp');
+  --object-art:url('./art/graphite-study.webp');
+  --scene-ink:#091f27; --jewel:#14645f;
+}
+:root[data-theme=revolution], [data-theme-choice=revolution] {
+  --landscape:url('./art/revolution.webp');
+  --object-art:url('./art/revolution-study.webp');
+  --scene-ink:#490d12; --jewel:#9d201f;
+}
+:root[data-theme=plum], [data-theme-choice=plum] {
+  --landscape:url('./art/plum.webp');
+  --object-art:url('./art/plum-study.webp');
+  --scene-ink:#351628; --jewel:#8b2548;
+}
+:root[data-theme=custom], [data-theme-choice=custom] {
+  --landscape:url('./art/custom.svg');
+  --object-art:url('./art/custom-study.webp');
+  --scene-ink:#152940; --jewel:#315579;
+}
+:root[data-wall-image][data-theme=custom],:root[data-wall-image] [data-theme-choice=custom] {--landscape:var(--custom-wallpaper)}
+:root[data-theme=custom] {--jewel:hsl(var(--wall-h,215) 48% 32%)}
+:root[data-theme] {
+  --soften:linear-gradient(rgb(128 128 128 / calc(100% - var(--chroma,46%))),rgb(128 128 128 / calc(100% - var(--chroma,46%))));
+  --density:var(--opacity81,55%);
+  --mist:var(--art81,22%);
+  --prism-fog:color-mix(in srgb,var(--surface) var(--density),transparent);
+  --prism-card:color-mix(in srgb,var(--surface) calc(var(--density) + 13%),transparent);
+  --prism-blur:blur(var(--blur81,22px)) saturate(116%);
+  --refraction:blur(calc(var(--blur81,22px) * .56)) saturate(120%);
+  --glint:#ffffff50; --lip:#ffffff99;
+  --shine:linear-gradient(149deg,var(--prism-sheen),transparent 38% 74%,var(--prism-sheen));
+}
+:root:is([data-theme=night],[data-theme=graphite],[data-theme=custom][data-wall-tone=dark]) {
+  --glint:#f3fbff18;--lip:#f4fbff54;--prism-fog:color-mix(in srgb,var(--surface) var(--density),transparent);
+}
+:root[data-theme=custom][data-wall-image] {--mist:clamp(0%,calc(var(--art81,22%) * 2.4 * (1 - var(--wall-opacity,.45))),80%)}
+:root[data-theme][data-theme] body {
+  --wash:color-mix(in srgb,var(--paper) calc(100% - var(--mist)),transparent);
+  background:linear-gradient(var(--wash),var(--wash)),var(--soften),var(--landscape) 68% 45% /cover no-repeat var(--paper);
+  background-attachment:fixed;background-blend-mode:normal,saturation,normal;
+}
+@supports (-webkit-touch-callout:none) {
+  :root[data-theme][data-theme] body {background:var(--paper);isolation:isolate}
+  :root[data-theme][data-theme] body::before {content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:1;background:linear-gradient(var(--wash),var(--wash)),var(--soften),var(--landscape) 68% 45% /cover;background-blend-mode:normal,saturation,normal}
+}
+:root[data-theme] [hidden] {display:none!important}
+:root[data-theme] :is(#authView,#authView .auth-panel) {background:transparent}
+:root[data-theme] #authView .auth-visual,
+:root[data-theme] #appView .timeline-page .next-card,
+:root[data-theme] #sheet .memory-scene {
+  --veil:color-mix(in srgb,var(--scene-ink) 87%,transparent);
+  background:linear-gradient(95deg,var(--veil),color-mix(in srgb,var(--scene-ink) 71%,transparent) 40%,transparent 88%),
+    linear-gradient(0deg,#080f2580,transparent 62%),var(--soften),var(--landscape) 75% 43% /cover no-repeat var(--scene-ink);
+  color:white;background-blend-mode:normal,normal,saturation,normal;text-shadow:0 1px 4px #07102170;
+}
+:root[data-theme] #authView .auth-visual {background-position:center,center,center,75% 43%}
+:root[data-theme] #authView .auth-visual::before,:root[data-theme] #authView .auth-visual::after,
+:root[data-theme] #appView .timeline-page .next-card::after {content:none}
+:root[data-theme] #authView .auth-visual :is(.brand-lockup,em,.auth-copy h1,.auth-lede,.auth-version),
+:root[data-theme] #appView .next-card :is(.eyebrow,.next-time,.next-info,.next-empty,.next-count,h3,p,strong,small,b) {color:#fff;opacity:1}
+:root[data-theme] #appView .next-card :is(.next-info,.next-empty) {overflow-wrap:anywhere}
+:root[data-theme] #appView .next-card .next-count {border-radius:16px;background:#10182555;padding:8px}
+:root[data-theme] .theme-picker .theme-options {grid-template-columns:repeat(3,minmax(0,1fr))}
+:root[data-theme] .theme-picker .theme-options--large .theme-option {
+  position:relative;display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:8px;min-height:0;justify-content:start;text-align:left;border-radius:19px
+}
+:root[data-theme] .theme-picker .theme-option :is(.theme-preview,.theme-swatch) {
+  width:100%;height:clamp(78px,9vw,130px);display:block;flex:none;border-radius:14px;
+  background:var(--landscape) 72% 42% /cover;filter:saturate(var(--chroma,46%));box-shadow:inset 0 0 0 1px #ffffff52,inset 0 -1px 4px #12284516
+}
+:root[data-theme] #authView .theme-picker .theme-swatch {width:30px;height:30px;border-radius:50%;background-position:80% center}
+:root[data-theme] #authView .theme-options .theme-option {flex-direction:row;flex-wrap:wrap;white-space:normal;border-radius:16px;min-height:44px}
+:root[data-theme] .theme-picker .theme-preview i,
+:root[data-theme] .theme-picker :is(.theme-preview,.theme-swatch)::before,
+:root[data-theme] .theme-picker :is(.theme-preview,.theme-swatch)::after {display:none}
+:root[data-theme] .theme-picker .theme-option-copy {padding:0 6px 6px}
+:root[data-theme] .theme-picker .theme-option-copy small {color:var(--ink-2);font-size:calc(12px * var(--user-font-scale))}
+:root[data-theme] .theme-picker .theme-check {position:absolute;right:12px;top:12px;display:grid;place-items:center;width:25px;height:25px;background:#132338b8;border:1px solid #ffffffba;border-radius:50%;color:white;font:600 15px var(--sans)}
+:root[data-details=true] :is(.auth-heading,.coach-welcome,.sidebar-focus)::before,
+:root[data-details=true] :is(.book-level,.music-panel-head)::after,
+:root[data-details=true] #sheet .sheet-head>div::before,
+:root[data-details=true] #appView .empty-icon {
+  content:'';display:block;flex:none;width:74px;height:74px;background:var(--object-art) center/contain no-repeat;
+  border:none;pointer-events:none;box-shadow:none;filter:saturate(var(--chroma,46%)) drop-shadow(0 4px 5px #17203114)
+}
+:root[data-details=true] :is(.auth-heading,.coach-welcome,.sidebar-focus)::before {float:right;margin:0 0 5px 8px}
+:root[data-details=true] .coach-welcome>div {clear:both}
+:root[data-details=true] #sheet .sheet-head>div::before {float:left;width:46px;height:46px;margin-right:10px}
+:root[data-details=true] .music-panel-head::after {width:42px;height:42px;order:-1}
+:root[data-details=true] #appView .empty-icon {width:136px;height:120px;margin:0 auto 10px}
+:root[data-details=true] #appView .empty-icon svg {display:none}
+
+/* 面板透光，文字和图标始终在材质上层。 */
+:root[data-theme] :is(#appView,#authView,#sheet,body.music-page,body.document-page) :is(.settings-card,.profile-panel,.q-card,.chat-panel,.timeline-board,.agenda-day,.book-level,.today-panel,.study-launcher,.focus-strip,.motivation-quote,.day-plan-card,.auth-card,.music-panel,.document-tool-inner,.music-page-main,.pref-nav,.composer,.chat-head,.profile-head,.sheet-actions,.calc-display) {
+  background:var(--shine),var(--prism-card);color:var(--ink);border-color:var(--prism-edge);
+  box-shadow:var(--prism-rim),var(--prism-shadow);
+  -webkit-backdrop-filter:var(--prism-blur);backdrop-filter:var(--prism-blur);
+}
+:root[data-theme] :is(#appView,#sheet) :is(.composer,.chat-head,.profile-head,.sheet-actions) {box-shadow:inset 0 1px var(--prism-edge)}
+:root[data-theme] #appView .sidebar :is(.nav-item,.nav-label,.sidebar-brand,.brand-lockup,.sidebar-focus-title,.nav-item b,.nav-item strong,.nav-item span:not(.nav-level-badge)) {color:var(--ink)}
+:root[data-theme] #appView .sidebar :is(.nav-item small,.sidebar-tag,.sidebar-focus-sub) {color:var(--ink-2)}
+:root[data-theme] #appView .sidebar .nav-item:not(.is-active) {--fill:color-mix(in srgb,var(--surface) 14%,transparent)}
+:root[data-theme] .fracture-skin {border-radius:inherit;overflow:hidden}
+:root[data-theme] body :is(.field input:not([type=radio],[type=checkbox],[type=range]),.field select,.field textarea,.input,#prefSearch) {
+  min-width:0;max-width:100%;box-sizing:border-box;color:var(--ink);background:var(--prism-card);
+  border:1px solid var(--line-strong);border-radius:14px;box-shadow:inset 0 2px 5px #1023310b,0 1px 1px var(--prism-edge)
+}
+:root[data-theme] body :is(input,textarea)::placeholder {color:var(--ink-2);opacity:.88}
+
+/* 同一个透镜，按语义调整染色。时间轴色块、热力图及滑动底栏保留自己的数据层。 */
+:root[data-theme] :is(#appView,#authView,#sheet,#levelUp,body) :is(button,.btn,.photo-picker,.radio-card,.material-sample i):not(.bottom-item,.tl-event,[data-heat]) {
+  --flare:radial-gradient(ellipse 78% 74% at var(--gleam,24%) -14%,var(--glint),transparent);
+  color:var(--key-ink,var(--ink));border:1px solid var(--edge,var(--prism-edge));
+  background:var(--flare),linear-gradient(139deg,var(--glint),transparent 34% 70%,var(--glint)),var(--fill,var(--prism-fog));
+  box-shadow:inset 0 1px 1px var(--lip),inset 1px 0 1px var(--glint),inset -1px -1px 1.5px var(--glint),inset 0 -3px 5px #0d274006,0 4px 10px -5px #14294239;
+  -webkit-backdrop-filter:var(--refraction);backdrop-filter:var(--refraction);
+  -webkit-tap-highlight-color:transparent;cursor:pointer;
+}
+:root[data-theme] :is(button,.radio-card,.btn,.photo-picker) {border-radius:16px}
+:root[data-theme] :is(.btn--icon,.music-disc,.weather-chip,.send-btn,.next-add-button,.btn--primary,.btn--sm,.next-actions button) {border-radius:999px}
+:root[data-theme] :is(button.is-active,button.is-selected,button[aria-pressed=true],button[aria-selected=true],.radio-card:has(:checked),button[aria-current=date]) {
+  --fill:color-mix(in srgb,var(--prism-tint) 24%,var(--prism-fog));
+  --edge:color-mix(in srgb,var(--prism-tint) 78%,var(--ink));font-weight:650
+}
+:root[data-theme] :is(.btn--primary,.send-btn,.calc-equals,.next-card button,[data-ink-eraser][aria-pressed=true],[data-ink-calculate],.wrong-toggle[aria-pressed=true],.pref-tabs button[aria-pressed=true],.preset-bar button[aria-pressed=true],.btn--danger,.material-sample i) {
+  --glint:#ffffff1f;--lip:#ffffff84;--edge:#ffffff65;--key-ink:white;
+  --fill:color-mix(in srgb,var(--jewel) calc(78% + var(--density) * .2),transparent);
+  text-shadow:0 1px 2px #0003
+}
+:root[data-theme] .next-card button {--fill:color-mix(in srgb,var(--scene-ink) 59%,transparent);--edge:#ffffff96}
+:root[data-theme] .btn--danger {--jewel:#9c1b30}
+:root[data-theme] body :is(button,.btn,.radio-card,.photo-picker):disabled {opacity:.57;cursor:not-allowed}
+:root[data-theme] body :is(button,input,select,textarea,a,summary):focus-visible {outline:3px solid var(--prism-tint);outline-offset:3px}
+:root[data-motion=false] * {--gleam:24%!important}
+@media(prefers-reduced-motion:no-preference) {
+  :root[data-motion=true] :is(button:not(.bottom-item),.photo-picker,.radio-card) {transition:scale .22s cubic-bezier(.2,.94,.36,1.35),box-shadow .2s,border-color .2s,background-color .2s}
+  :root[data-motion=true] :is(button:not(.bottom-item),.photo-picker,.radio-card):active:not(:disabled) {scale:.963}
+}
+@media(hover:hover) {
+  :root[data-theme] body button:not(:disabled,.bottom-item):hover {--edge:color-mix(in srgb,var(--prism-tint) 47%,var(--prism-edge))}
+}
+@media(max-width:980px){
+  :root[data-theme] #appView nav.bottom-nav {background:var(--prism-gloss),var(--prism-fog);gap:0;grid-template-columns:repeat(4,minmax(0,1fr));padding:var(--dock-padding)}
+  :root[data-theme] #appView nav.bottom-nav:has(> .bottom-item.is-active)::before {
+    box-sizing:border-box;background:var(--shine),color-mix(in srgb,var(--prism-tint) 21%,var(--prism-fog));border:1px solid var(--lip);box-shadow:var(--prism-rim),0 4px 11px #081d352b
+  }
+}
+
+/* 设置分组与即时预览 */
+.pref-nav {padding:8px;display:grid;gap:8px;border:1px solid;border-radius:23px;margin-bottom:16px}
+#prefSearch {padding:10px 14px;width:100%;min-height:44px;font:400 max(16px,calc(15px * var(--user-font-scale))) var(--sans)}
+.pref-tabs,.preset-bar,.tune-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pref-tabs {grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#prefMatches:empty {display:none}
+#prefMatches {font-size:14px;padding:4px 8px;color:var(--ink-2)}
+.pref-nav button,.preset-bar button,.pref-foot button {padding:7px 3px;min-height:44px;font:550 calc(14px * var(--user-font-scale))/1.35 var(--sans)}
+.pref-foot button {padding-inline:15px}
+:root[data-theme] #appView .settings-layout {gap:16px}
+:root[data-theme] #appView .settings-layout>[data-part] {min-width:0}
+:root[data-theme] #appView .settings-layout>[data-part=privacy] {grid-column:1/-1}
+:root[data-theme] #appView .settings-page :is(.settings-card>p,.settings-row-info small,.module-card p,.pref-row small,.pref-foot small,.sheet-note,.radio-card small) {color:var(--ink-2);font-size:calc(13px * var(--user-font-scale));line-height:1.55}
+:root[data-theme] #appView .settings-page :is(.settings-row-info b,.pref-row b,.tune-line span,.module-card-head b,.radio-card b) {font:600 calc(15px * var(--user-font-scale))/1.5 var(--sans)}
+:root[data-theme] #appView .settings-page :is(.settings-row,.pref-row) {gap:12px;padding:13px 0}
+:root[data-theme] #appView .settings-page .settings-row>.btn {flex:none;min-height:42px}
+:root[data-theme] #appView .settings-page :is(.module-card,.city-current,.data-cell,.fracture-control,.font-size-control,.wallpaper-control) {background:var(--prism-fog);border-radius:16px}
+:root[data-theme] #appView .settings-page .radio-row {grid-template-columns:1fr}
+:root[data-theme] #appView .settings-page .radio-card {min-height:52px;padding:13px}
+:root[data-theme] #appView .settings-card :is(.radio-card,.module-card,.settings-row-info,.field,.form-grid,.font-size-control label) {min-width:0;overflow-wrap:anywhere}
+:root[data-theme] #appView .settings-page .module-grid {grid-template-columns:1fr}
+.material-sample,.glaze-preview {position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:clamp(12px,3vw,30px);min-height:130px;margin:16px 0;border-radius:18px;background:linear-gradient(95deg,var(--scene-ink),transparent 90%),var(--soften),var(--landscape) 75% 43% /cover;background-blend-mode:normal,saturation,normal;color:white;box-shadow:var(--prism-rim)}
+.material-sample span {font:600 calc(19px * var(--user-font-scale)) var(--serif)}
+:root[data-theme] #appView .settings-page .material-sample i {font:600 calc(14px * var(--user-font-scale)) var(--sans);padding:13px 17px;border-radius:999px;cursor:default;--fill:var(--prism-fog);--key-ink:var(--ink);text-shadow:none}
+.tune-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px;margin:20px 0 10px}
+.tune-line {display:grid;gap:4px;grid-template-columns:1fr auto;align-items:center}
+.tune-line output {color:var(--ink-2);font:600 14px var(--mono)}
+.tune-line input {grid-column:1/-1}
+.settings-page input[type=range] {margin:0;min-width:0;width:100%;height:36px;accent-color:var(--prism-tint);cursor:pointer}
+.pref-row,.pref-foot {display:flex;justify-content:space-between;gap:10px;align-items:center;cursor:pointer;border-top:1px solid var(--line)}
+.pref-row small {display:block;margin-top:2px}
+.pref-row .input {flex:none;width:min(48%,160px);font-size:16px;min-height:44px}
+.pref-row .input[type=number] {width:86px}
+.pref-foot {justify-content:start;flex-wrap:wrap;padding-top:14px;cursor:auto}
+.pref-row input[role=switch] {appearance:none;-webkit-appearance:none;flex:none;display:grid;align-items:center;width:50px;height:30px;border-radius:99px;padding:3px;border:0;background:color-mix(in srgb,var(--ink) 25%,transparent);box-shadow:inset 0 1px 3px #06182a33;cursor:pointer}
+.pref-row input[role=switch]::after {content:'';width:24px;height:24px;border-radius:50%;background:linear-gradient(#fff,#f2f5f8);box-shadow:0 1px 4px #03182a45}
+.pref-row input[role=switch]:checked {background:var(--jewel)}
+.pref-row input[role=switch]:checked::after {transform:translateX(20px)}
+.wallpaper-details summary,.danger-zone summary {font:600 calc(15px * var(--user-font-scale)) var(--sans);padding:15px 0;cursor:pointer}
+.wallpaper-details,.danger-zone {margin-top:14px;border-top:1px solid var(--line)}
+.danger-zone p {margin-bottom:12px;font-size:14px}
+:root[data-compact=true] #appView :is(.settings-card,.q-card,.study-launcher,.today-panel,.profile-panel) {padding:12px}
+:root[data-compact=true] #appView .settings-page :is(.settings-row,.pref-row) {padding-block:7px}
+:root[data-compact=true] #appView .settings-layout {gap:9px}
+:root[data-compact=true] #appView .theme-picker .theme-preview {height:56px}
+:root[data-compact=true] #appView .timeline-page .next-card {padding:16px 18px;min-height:0}
+@media(max-width:760px) {
+  :root[data-theme] #authView .auth-visual {min-height:205px}
+  :root[data-theme] #appView .theme-picker .theme-options--large {grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-theme] #appView .settings-layout {grid-template-columns:minmax(0,1fr)}
+  :root[data-theme] #appView .settings-page .page-lead {display:none}
+  .tune-grid {grid-template-columns:minmax(0,1fr);gap:6px}
+  .book-level::after {max-width:46px}
+  :root[data-theme] #appView .settings-page .settings-row {flex-wrap:wrap}
+  .settings-row-info {flex:1 1 130px}
+  :root[data-theme] #appView .settings-page :is(.field input,.field select,.field textarea) {font-size:max(16px,calc(14px * var(--user-font-scale)))}
+  :root[data-theme] #appView .settings-page :is(.form-grid--2,.wallpaper-control) {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:370px) {
+  :root[data-theme] #appView .book-level::after {display:none}
+  .pref-tabs button {font-size:14px}
+}
+:root[data-theme][data-contrast=true] {--density:92%;--mist:6%;--ink-3:var(--ink);--ink-2:var(--ink);--glint:#ffffff16}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  :root[data-theme][data-contrast] {--density:100%;--mist:0%;--ink-2:var(--ink);--ink-3:var(--ink);--prism-blur:none;--refraction:none;--glint:transparent}
+}
+@supports not ((backdrop-filter:blur(4px)) or (-webkit-backdrop-filter:blur(4px))) {
+  :root[data-theme] {--density:89%}
+}
+@media(forced-colors:active){
+  .pref-row input[role=switch] {appearance:auto}
+  .pref-row input[role=switch]::after {display:none}
+  button[aria-pressed=true] {outline:2px solid Highlight}
+}
+
+/* 光学层与字层分开。以同一张背景的取景尺寸采样，边界继承容器圆角。 */
+:root[data-theme] .timeline-page .next-card::before {content:none}
+:root[data-theme] #appView .timeline-page .fracture-skin {display:none}
+:root[data-theme][data-glass-fracture] :is(.auth-card,.metric-card)::after {content:none}
+:root[data-theme] :is(.auth-visual,.auth-card,.metric-card,.motivation-quote) {position:relative;isolation:isolate}
+:root[data-theme] :is(#authView,#appView) .optical-edge {
+  display:block;position:absolute;pointer-events:none;inset:0 0 0 auto;
+  border-radius:inherit;overflow:hidden;z-index:-1;opacity:var(--depth,.72);
+}
+:root[data-theme] #appView .timeline-page :is(.next-card,.motivation-quote)>.optical-edge {position:absolute;z-index:0}
+.optical-edge canvas {display:block;width:100%;height:100%;filter:saturate(var(--chroma,46%))}
+:root[data-theme] :is(.auth-card,.metric-card,.motivation-quote)>.optical-edge {mask-image:linear-gradient(90deg,transparent 34%,#0009 86%,black);-webkit-mask-image:linear-gradient(90deg,transparent 34%,#0009 86%,black)}
+:root[data-theme] .glaze-preview {min-height:160px;font:600 calc(18px * var(--user-font-scale)) var(--sans)}
+:root[data-glass-fracture=off] .glaze-controls {opacity:.65}
+:root[data-theme] .fracture-control .fracture-options {grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+:root[data-theme] .fracture-control .fracture-option {min-height:64px}
+:root[data-theme] .fracture-control .fracture-sample {background-size:265% 165%;background-position:98% 50%;background-color:#718694}
+:root[data-theme] .fracture-control .fracture-label small {font-size:calc(12px * var(--user-font-scale))}
+@media(max-width:600px){
+  :root[data-theme] .fracture-control .fracture-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-theme] .fracture-control .fracture-option {display:grid;gap:6px;align-content:start}
+  :root[data-theme] .fracture-control .fracture-sample {width:100%}
+  :root[data-theme] #appView .settings-page .fracture-control {padding:10px}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  :root[data-theme] .optical-edge {display:none!important}
+}
+
+/* 字体层级，以系统中文字体为主，公式、代码与数字沿用专用字体。 */
+:root[data-theme] {
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  --body-size:max(15px,calc(15px * var(--user-font-scale)));
+  --caption-size:max(13px,calc(13px * var(--user-font-scale)));
+  --ink-3:color-mix(in srgb,var(--ink) 32%,var(--ink-2));
+}
+body {font-kerning:normal;text-rendering:optimizeLegibility;-webkit-font-smoothing:auto}
+:root[data-theme] :is(#appView,#sheet,#authView,.music-page,.document-page) :is(h1,h2,h3,.nav-item,.nav-label,.sidebar-focus-title,.next-empty h3,.next-info h3,.field>span,.settings-card b,.pref-row,.theme-option-copy,.msg-bubble,.q-title,.event-title) {
+  font-family:var(--sans);letter-spacing:normal;line-break:strict;overflow-wrap:anywhere
+}
+:root[data-theme] :is(#authView,#appView,#sheet) :is(h1,h2,h3) {font-weight:650;line-height:1.32;text-wrap:pretty}
+:root[data-theme] :is(#authView,#appView,#sheet) :is(.auth-copy h1,.motivation-copy blockquote) {font-family:var(--serif)}
+:root[data-theme] :is(#appView,#authView,#sheet,.music-page,.document-page) :is(.msg-bubble,.q-title,.next-info p,.next-empty p,.empty-state p,.profile-section p,.chat-starters,.study-form p,.agenda-event b) {
+  font-size:var(--body-size);line-height:1.65;overflow-wrap:anywhere
+}
+:root[data-theme] :is(#appView,#authView,#sheet,.music-page,.document-page) :is(.sheet-note,.field>span,.auth-foot,.auth-privacy p,.auth-heading p:last-child,.nav-item small,.sidebar-focus-sub,.book-level-note,.book-level-heading span,.study-status,.page-lead p:last-child,.photo-help,.detail-cell span,.timeline-head p,.agenda-day-summary span,.chat-head-info small,.schema-line,.module-card p,.profile-section-title,.font-size-control small) {
+  color:var(--ink-2);font-size:var(--caption-size);line-height:1.55;letter-spacing:normal;overflow-wrap:anywhere
+}
+:root[data-theme] #appView .sidebar .nav-item .nav-icon {color:#193b54}
+:root[data-theme] #appView .sidebar :is(.nav-item,.sidebar-focus-title) {font-size:var(--body-size)}
+:root[data-theme] :is(#appView,#sheet,#authView,.music-page,.document-page) :is(.btn,.link-btn,.nav-item,.chip-toggle,.agenda-add,.bottom-item,.theme-option,.pref-tabs button,.study-keys button) {font-family:var(--sans);letter-spacing:normal;font-weight:550}
+:root[data-theme] :is(#appView,#sheet,#authView,.music-page,.document-page) :is(.btn--sm,.link-btn,.chip-toggle,.agenda-add,.bottom-item) {font-size:var(--caption-size)}
+:root[data-theme] #sheet .sheet-head>div {min-width:0;display:grid;align-items:center;grid-template-columns:auto 1fr}
+:root[data-details=true] #sheet .sheet-head>div::before {grid-column:1;grid-row:1 / span 2;align-self:center}
+:root[data-theme] #sheet .sheet-head>div :is(h2,p) {grid-column:2;margin:0}
+:root[data-theme] #sheet .sheet-head h2 {font-size:calc(19px * var(--user-font-scale))}
+:root[data-theme] #sheet .sheet-head #sheetKicker {display:none}
+:root[data-theme] #sheet .field :is(input,select,textarea) {font-size:max(16px,calc(15px * var(--user-font-scale)))}
+:root[data-theme] :is(#appView,#sheet) :is(.next-time,.focus-clock,.next-count,.orbit b,.data-cell b,.agenda-date b) {font-variant-numeric:tabular-nums}
+:root[data-theme] #appView .settings-page .font-size-control {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+:root[data-theme] #appView .settings-page .font-size-control label {width:100%;max-width:none}
+:root[data-theme] #appView .settings-page .font-size-control .size-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.size-choices button {font:550 var(--caption-size) var(--sans);min-height:42px}
+:root[data-theme] body:is(.document-page,.music-page) :is(.study-form,.music-page-main,.music-player) {background:var(--prism-card);border-radius:22px;backdrop-filter:var(--prism-blur);-webkit-backdrop-filter:var(--prism-blur)}
+:root[data-theme] #sheet :is(.moments section,.word-result:not(:empty),.play-board,.detail-cell,.study-status,.calc-ink-actions) {background:var(--prism-fog)}
+:root[data-theme] #appView .book-page:has(.empty-icon) .book-level::after {content:none}
+@media(max-width:760px){
+  :root[data-theme] #appView .settings-page .theme-picker .theme-option-copy small {display:none}
+  :root[data-theme] #appView .settings-page .theme-picker .theme-option-copy b {font-size:calc(14px * var(--user-font-scale))}
+  :root[data-theme] #appView .bottom-item {font-size:clamp(12px,calc(12px * var(--user-font-scale)),15px)}
+  :root[data-theme] #appView .timeline-actions .btn {padding-inline:6px;white-space:normal}
+  :root[data-theme] #appView .settings-page .theme-picker .theme-option-copy {padding-bottom:4px}
+}
+
+:root[data-theme] .auth-fracture-options {grid-template-columns:repeat(5,minmax(0,1fr))}
+:root[data-theme] .auth-fracture-options button {min-height:42px;font-size:var(--caption-size)}
+:root[data-theme] #appView .fracture-option .fracture-sample {
+  position:relative;overflow:hidden;isolation:isolate;
+  background:linear-gradient(145deg,#a6bac4,#627889 56%,#485c70);
+}
+:root[data-theme] #appView .fracture-option .fracture-sample .optical-edge {z-index:0;opacity:1}
+:root[data-theme] #appView .timeline-page .next-card:has(.next-main)::after {
+  content:"";position:absolute;inset:0;width:auto;height:auto;transform:none;
+  background:linear-gradient(90deg,transparent,#06111c80);filter:none;z-index:1;pointer-events:none
+}
+:root[data-theme] #appView .timeline-page .next-card>:not(.optical-edge,.fracture-skin) {position:relative;z-index:2}
+:root[data-theme] #appView .timeline-page .next-empty {text-shadow:0 1px 3px #06091299,0 0 12px var(--scene-ink)}
+:root[data-theme] #sheet .calc-screen {background:var(--prism-card);backdrop-filter:var(--prism-blur);-webkit-backdrop-filter:var(--prism-blur)}
+:root[data-theme] #sheet :is(.study-result,.calc-formula) {background:var(--prism-fog);color:var(--ink)}
+:root[data-theme] #appView .timeline-head>div:first-child::before {inset-inline:0}
+@media(max-width:480px){
+  :root[data-theme] #appView .timeline-page .timeline-actions .btn {min-width:0;font-size:clamp(13px,calc(14px * var(--user-font-scale)),16px)}
+  :root[data-theme] #appView .timeline-page .timeline-actions {grid-template-columns:1fr 1.12fr 1.28fr}
+  :root[data-theme] #appView .timeline-page .study-launcher-buttons .btn {min-width:0;font-size:clamp(13px,calc(14px * var(--user-font-scale)),16px)}
+}
+@media(max-width:600px) {
+  :root[data-theme] #appView .fracture-option[data-fracture-choice=star] {grid-column:1/-1;grid-template-columns:1fr 1fr;align-items:center}
+}
+:root[data-theme] #appView .pref-row input[role=switch]:checked {box-shadow:inset 0 0 0 1px var(--lip),0 1px 2px #17263224}
+:root[data-contrast=true] #appView .pref-row input[role=switch]:checked {outline:2px solid var(--ink);outline-offset:2px}

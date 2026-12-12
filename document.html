@@ -9,6 +9,11 @@
 <link rel="stylesheet" href="./assets/themes.css?v=25">
 <link rel="stylesheet" href="./assets/glass.css?v=75">
 <link rel="stylesheet" href="./assets/study-tools.css?v=71">
+<link rel="stylesheet" href="./assets/premium.css?v=36">
+<link rel="stylesheet" href="./assets/personalize.css?v=77">
+<link rel="stylesheet" href="./assets/plum.css?v=34">
+<link rel="stylesheet" href="./assets/prism.css?v=80">
+  <link rel="stylesheet" href="./assets/atelier.css?v=81.2">
 </head>
 <body class="document-page">
 <main>
@@ -17,8 +22,10 @@
 </main>
 <script type="module">
 import { converterHTML, bindDocumentConverter } from './js/study-tools.js?v=72';
-import { initTheme } from './js/theme.js?v=63';
+import { initTheme } from './js/theme.js?v=81.2';
+import { initPreferences } from './js/preferences.js?v=81.2';
 initTheme();
+initPreferences();
 const root = document.getElementById('converter');
 root.innerHTML = converterHTML;
 bindDocumentConverter(root.querySelector('form'));

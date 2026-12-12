@@ -31,9 +31,10 @@ const FONT_KEY = 'juren.ui.fontSize';
 const FRACTURE_KEY = 'juren.ui.glassFracture';
 const FRACTURE_OPTIONS = [
   { id: 'off', name: '关闭', detail: '保持完整的液态玻璃' },
-  { id: 'hairline', name: '细裂', detail: '轻微、均匀的细釉纹' },
-  { id: 'ice', name: '冰裂', detail: '瓷器冰裂釉般的开片' },
-  { id: 'crystal', name: '开片', detail: '更清晰的细密开片纹理' },
+  { id: 'hairline', name: '细裂', detail: '柔和细密的釉纹' },
+  { id: 'ice', name: '冰裂', detail: '宽阔的冰面切口' },
+  { id: 'crystal', name: '开片', detail: '斜切的碎晶与细棱' },
+  { id: 'star', name: '星裂', detail: '偏心放射的碎片' },
 ];
 const COLORS = { warm: '#f4eedf', sky: '#eaf3fa', forest: '#e9f2e8', night: '#05091b', aurora: '#eeeaf7', graphite: '#0b0e11', revolution: '#f6ece3', plum: '#f6eee6', custom: '#e9eef3' };
 const DARK_THEMES = new Set(['night', 'graphite']);
@@ -70,9 +71,10 @@ function applyWallpaper() {
   let wallpaper = '';
   try { wallpaper = localStorage.getItem(WALLPAPER_KEY) || ''; } catch { /* optional storage */ }
   const image = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(wallpaper) ? wallpaper : '';
+  document.documentElement.toggleAttribute('data-wall-image',Boolean(image));
   document.documentElement.style.setProperty('--custom-wallpaper', image ? 'url("' + image + '")' : 'none');
   for (const button of document.querySelectorAll('[data-wallpaper-remove]')) button.disabled = !image;
-  if (appliedImage === image) return;
+  if (appliedImage === image) { applyPalette(activePalette); return; }
   appliedImage = image;
   activePalette = undefined;
   applyPalette(activePalette);
@@ -114,8 +116,14 @@ export function initTheme() {
   try { applyGlassFracture(localStorage.getItem(FRACTURE_KEY)); } catch (_) { applyGlassFracture('off'); }
   let wallpaperRequest = 0;
   document.addEventListener('click', (event) => {
+    const scale=event.target.closest('[data-size-choice]');
+    if(scale)setFontSize(Number(scale.dataset.sizeChoice));
     const button = event.target.closest('[data-theme-choice]');
-    if (button) setTheme(button.dataset.themeChoice);
+    if (button) {
+      setTheme(button.dataset.themeChoice);
+      const details=button.closest('.theme-picker')?.querySelector('.wallpaper-details');
+      if(details)details.open=button.dataset.themeChoice==='custom';
+    }
     const fractureButton = event.target.closest('[data-fracture-choice]');
     if (fractureButton) setGlassFracture(fractureButton.dataset.fractureChoice);
     if (event.target.closest('[data-wallpaper-remove]')) {
@@ -171,6 +179,7 @@ export function initTheme() {
 function applyGlassFracture(id) {
   const effect = FRACTURE_OPTIONS.some((option) => option.id === id) ? id : 'off';
   document.documentElement.dataset.glassFracture = effect;
+  document.querySelectorAll('.glaze-controls input,[data-glaze-reset]').forEach(el=>el.disabled=effect==='off');
   document.querySelectorAll('[data-fracture-choice]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.fractureChoice === effect));
   });
@@ -185,7 +194,7 @@ export function setGlassFracture(id) {
 export function glassFracturePickerHTML() {
   const selected = document.documentElement.dataset.glassFracture || 'off';
   return `<div class="fracture-control" role="group" aria-label="玻璃开片效果">
-    <div class="fracture-heading"><b>玻璃开片效果</b><small>主要用于装饰卡片；教练内容与时间轴保持清晰。</small></div>
+    <div class="fracture-heading"><b>玻璃开片效果</b><small>选择纹理后，调节边缘的折射和疏密。正文保持清晰。</small></div>
     <div class="fracture-options">
       ${FRACTURE_OPTIONS.map((option) => `<button class="fracture-option" type="button" data-fracture-choice="${option.id}" aria-pressed="${selected === option.id}" title="${option.detail}"><span class="fracture-sample fracture-sample--${option.id}" aria-hidden="true"></span><span class="fracture-label"><b>${option.name}</b><small>${option.detail}</small></span></button>`).join('')}
     </div>
@@ -196,6 +205,8 @@ function applyFontSize(value) {
   const size = Number.isFinite(value) ? Math.min(160, Math.max(90, Math.round(value / 5) * 5)) : 100;
   document.documentElement.style.setProperty('--user-font-scale', String(size / 100));
   document.documentElement.dataset.fontSize = String(size);
+  document.querySelectorAll('[data-size-choice]').forEach(el=>el.setAttribute('aria-pressed',Number(el.dataset.sizeChoice)===size));
+  document.querySelectorAll('[data-font-size-input]').forEach(el=>el.value=size);
   document.querySelectorAll('[data-font-size-output]').forEach((el) => { el.textContent = `${size}%`; });
   return size;
 }
@@ -208,7 +219,8 @@ export function setFontSize(value) {
 export function fontSizeControlHTML() {
   const size = Number(document.documentElement.dataset.fontSize) || 100;
   return `<div class="font-size-control">
-    <div><b>字体大小</b><small>调整整个应用的文字，包括标题、日程、错题、按钮和设置</small></div>
+    <div><b>字体大小</b><small>试读这行字，找到舒适的大小。</small></div>
+    <div class="size-choices">${[[100,'标准'],[115,'舒适'],[130,'大字']].map(([n,t])=>`<button type="button" data-size-choice="${n}" aria-pressed="${n===size}">${t}</button>`).join('')}</div>
     <label><span>小</span><input type="range" min="90" max="160" step="5" value="${size}" data-font-size-input aria-label="字体大小"><span>大</span><output data-font-size-output>${size}%</output></label>
   </div>`;
 }
@@ -222,7 +234,7 @@ export function themePickerHTML() {
         <span class="theme-check" aria-hidden="true">✓</span>
       </button>`).join('')}
     </div>
-    <div class="wallpaper-control">
+    <details class="wallpaper-details" ${currentTheme()==='custom'?'open':''}><summary>自定义壁纸与明暗</summary><div class="wallpaper-control">
       <label class="field"><span>上传自定义背景</span><input type="file" data-wallpaper-input accept="image/jpeg,image/png,image/webp,image/heic"></label>
       <label class="field"><span>背景明暗</span><select data-wallpaper-mode>
         ${[['auto','跟随图片'],['light','浅色'],['dark','深色']].map(([id,label]) => `<option value="${id}" ${id === wallpaperMode() ? 'selected' : ''}>${label}</option>`).join('')}
@@ -230,8 +242,8 @@ export function themePickerHTML() {
       <label class="field"><span>背景遮罩强度 <b data-wallpaper-value>${wallpaperOpacity()}%</b></span>
         <input type="range" min="15" max="85" step="5" value="${wallpaperOpacity()}" data-wallpaper-mask>
       </label>
-      <button type="button" data-wallpaper-remove class="btn btn--soft">恢复默认背景</button>
+      <button type="button" data-wallpaper-remove ${appliedImage?'':'disabled'} class="btn btn--soft">恢复默认背景</button>
       <p data-wallpaper-status role="status"></p>
-    </div>
+    </div></details>
   </div>`;
 }

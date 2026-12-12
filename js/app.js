@@ -1,3 +1,5 @@
+import {initGlass,syncGlass} from './refraction.js?v=81.2';
+import {prefs, initPreferences, settingsNav, showSettings, selectGroup, studyDefaults, visuals, glaze} from './preferences.js?v=81.2';
 import { openMoments } from './moments.js?v=79';
 import { repeatDates, weekSummary } from './week-tools.js?v=77';
 import { makeDayPlans } from './day-plan.js?v=61';
@@ -10,7 +12,7 @@ import { bindDockLens } from './dock-lens.js?v=65';
 import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=72';
 import * as store from './store.js?v=79';
 import { levelInfo, levelOf } from './levels.js';
-import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
+import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=81.2';
 import * as remember from './remember.js';
 import { icon, weatherMeta, weatherIcon } from './icons.js?v=69';
 import {
@@ -101,16 +103,15 @@ const MAX_DAY_MINUTES = 10 * 60;
 
 let state = null;
 let chatLimit = 36;
+let nextFocusMinutes=savedFocusDefault();
+let profileDraft={};
+function savedFocusDefault(){
+  try {const n=Number(localStorage.getItem('juren.focus.minutes'));return Number.isInteger(n)&&n>=1&&n<=180?n:25;}catch{return 25;}
+}
 let deferredInstall = null;
 let levelUpTimer = null;
 let levelUpReturnFocus = null;
-const savedFocusMinutes = (() => {
-  try {
-    const value = Number(localStorage.getItem('juren.focus.minutes'));
-    return Number.isInteger(value) && value >= 1 && value <= 180 ? value : 25;
-  } catch (_) { return 25; }
-})();
-
+const savedFocusMinutes = nextFocusMinutes;
 const MOTIVATION_QUOTES = [
   { text: '世上无难事，只要肯登攀。', author: '毛泽东', work: '《水调歌头·重上井冈山》', url: 'https://cpc.people.com.cn/n1/2025/1102/c443712-40594863.html' },
   { text: '一万年太久，只争朝夕。', author: '毛泽东', work: '《满江红·和郭沫若同志》', url: 'https://zhouenlai.people.com.cn/n1/2020/1229/c409117-31983180.html' },
@@ -329,6 +330,12 @@ function inline(text) {
 
 async function init() {
   initTheme();
+  initPreferences(showToast,minutes=>{
+    nextFocusMinutes=minutes;
+    if(!ui.focus.running && ui.focus.remaining===ui.focus.total)ui.focus.total=ui.focus.remaining=minutes*60;
+    try {localStorage.setItem('juren.focus.minutes',String(minutes));}catch {showToast('专注时长仅本次生效','error');}
+  });
+  initGlass();
   bindGlobalEvents();
   const accounts = store.listAccounts();
   renderAuthMode(accounts.length ? 'login' : 'create');
@@ -583,7 +590,15 @@ function renderView() {
     }
     requestAnimationFrame(scrollChat);
   } else if (ui.view === 'book') root.innerHTML = bookHTML();
-  else root.innerHTML = settingsHTML();
+  else {
+    root.innerHTML = settingsHTML();
+    showSettings(changedPage);
+    for(const [id,value] of Object.entries(profileDraft)){
+      const field=document.getElementById(id);
+      if(field)field.value=value;
+    }
+  }
+  syncGlass();
   if (changedPage) root.querySelector('.view')?.classList.add('is-entering');
   if (ui.view === 'settings') refreshAiStatus();
   updateTopbar();
@@ -660,13 +675,15 @@ function startClock() {
 }
 
 async function refreshWeather(force = false) {
-  if (!state || ui.weatherBusy) return;
+  if (!state || (ui.weatherBusy && !force)) return;
+  const owner=state, request=Symbol();
+  ui.weatherRequest=request;
   const city = state.profile.settings.city;
   const cached = state.weather;
   ui.weatherBusy = true;
   try {
     const weather = await ensureWeather(city, cached, force);
-    if (!state) return;
+    if (state!==owner || ui.weatherRequest!==request) return;
     state.weather = weather;
     state.meta.lastWeatherAt = new Date().toISOString();
     store.persistSoon(1200);
@@ -675,7 +692,13 @@ async function refreshWeather(force = false) {
   } catch (err) {
     console.warn('[juren] weather', err);
   } finally {
-    ui.weatherBusy = false;
+    if(ui.weatherRequest===request){
+      ui.weatherBusy = false;
+      if(state===owner && ui.view==='settings'){
+        const label=$('#citySource');
+        if(label)label.textContent=state.weather?.source==='open-meteo'?'Open-Meteo 实时预报':'示例天气（实时获取失败）';
+      }
+    }
   }
 }
 
@@ -940,6 +963,7 @@ function toggleFocus() {
         });
         store.persistSoon();
         showToast(`${ui.focus.total / 60} 分钟完成，已记入今天的节奏`);
+        ui.focus.total=nextFocusMinutes*60;
         ui.focus.remaining = ui.focus.total;
         if (ui.view === 'timeline') renderView();
       }
@@ -952,6 +976,7 @@ function resetFocus() {
   clearInterval(ui.focus.timer);
   ui.focus.running = false;
   ui.focus.timer = null;
+  ui.focus.total=nextFocusMinutes*60;
   ui.focus.remaining = ui.focus.total;
   if (ui.view === 'timeline') renderView();
 }
@@ -994,8 +1019,10 @@ async function lockApp(auto = false) {
     console.warn('[juren] 无法撤销设备免密', err);
     showToast('已锁定，但免密记录未能删除；再次打开可能自动进入', 'error');
   }
+  ui.weatherBusy=false;ui.weatherRequest=null;
   state = null;
   chatLimit = 36;
+  profileDraft={};
   ui.busy = ui.typing = false;
   $('#viewRoot').replaceChildren();
   $('#authView').hidden = false;
@@ -1017,10 +1044,10 @@ function registerSW() {
 
 function bindReflections() {
   const quiet=matchMedia('(prefers-reduced-motion:reduce), (prefers-reduced-transparency:reduce), (prefers-contrast:more)');
-  const selector='.bottom-nav,.topbar,.study-launcher,.today-panel,.nav-item,.coach-welcome button,.auth-card,#sheet[open]';
+  const selector='button:not(.bottom-item),.photo-picker,.bottom-nav,.topbar,.study-launcher,.today-panel,.nav-item,.coach-welcome button,.auth-card,#sheet[open]';
   let frame=0, surface, x=0;
   function reflect(event) {
-    if(quiet.matches || !event.isPrimary)return;
+    if(quiet.matches || !prefs.motion || !event.isPrimary)return;
     const target=event.target.closest?.(selector);
     if(!target)return;
     surface=target; x=event.clientX;
@@ -1071,6 +1098,7 @@ function bindGlobalEvents() {
     if (!nav || !state) return;
     event.preventDefault();
     navigate(nav.dataset.nav);
+    if(nav.dataset.prefTarget)selectGroup(nav.dataset.prefTarget);
   });
   $('#viewRoot').addEventListener('click', handleViewClick);
   $('#viewRoot').addEventListener('keydown', handleViewKeydown);
@@ -1226,7 +1254,7 @@ function timelineHTML() {
       <p class="eyebrow eyebrow--light">今日安排</p>
       <div class="next-empty">
         <h3>${tasks.length && complete === tasks.length ? '今天的计划已完成' : '今天，想学点什么？'}</h3>
-        <p>${due ? `有 ${due} 道错题等你复习` : '从一件小事开始，给自己留点余裕。'}</p>
+        <p>${due ? `有 ${due} 道错题等你复习` : '先定一件小事。'}</p>
       </div>
       <button class="next-add-button" data-action="add-event-day" data-date="${today}" type="button">${icon('plus', 14)} 添加日程</button>
     </article>`;
@@ -1681,8 +1709,8 @@ function profileHTML() {
 
       <div class="profile-section">
         <div class="profile-section-title">这学期目标 <span>MEMORY</span></div>
-        <p class="due-empty" style="font-size:calc(10px * var(--user-font-scale));line-height:1.7;color:var(--ink-2)">${esc(state.profile.goal || '还没有填写目标。去设置 → 我的档案里补一句。')}</p>
-        <button class="link-btn" data-nav="settings" type="button" style="margin-top:5px">编辑档案 / 目标</button>
+        <p class="due-empty" style="font-size:calc(10px * var(--user-font-scale));line-height:1.7;color:var(--ink-2)">${esc(state.profile.goal || '还没有填写目标。去设置 → 教练 → 我的档案里补一句。')}</p>
+        <button class="link-btn" data-nav="settings" data-pref-target="coach" type="button" style="margin-top:5px">编辑档案 / 目标</button>
       </div>
 
       <div class="profile-section">
@@ -2190,20 +2218,26 @@ function settingsHTML() {
         <div>
           <p class="eyebrow">个人空间</p>
           <h2>外观与偏好</h2>
-          <p>管理主题、教练模式和本机数据。</p>
+          <p>切换分类或搜索关键词，调整你的学习空间。</p>
         </div>
-        <span class="pill pill--quiet">聚仁 · v80</span>
+        <span class="pill pill--quiet">聚仁 · v81</span>
       </div>
 
+      ${settingsNav()}
       <div class="settings-layout">
-        <section class="settings-card settings-card--full appearance-card">
+        <section class="settings-card settings-card--full appearance-card" data-part="look" data-keywords="换肤 壁纸 主题 外观 颜色 插图">
           <h3>界面风格</h3>
-          <p>选一个适合当前学习状态的界面。点击即可预览，选择会保存在这台设备上。</p>
+          <p>点选主题即可应用，自动保存在本机。</p>
           ${themePickerHTML()}
+        </section>
+        ${visuals()}
+        <section class="settings-card settings-card--full" data-part="look" data-keywords="字体 放大 文字 字号 开片 裂纹 折射 密度">
+          <h3>字号与纹理</h3>
           ${fontSizeControlHTML()}
           ${glassFracturePickerHTML()}
+          ${glaze()}
         </section>
-        <section class="settings-card">
+        <section class="settings-card" data-part="privacy" data-keywords="安全 通知 密码 免密 登录 退出 闹钟 锁定">
           <h3>账户与隐私</h3>
           <p>学习数据保持加密；仅在主动勾选“记住我”时，密码才会加密保存在此设备。</p>
           <div class="settings-section">
@@ -2213,8 +2247,8 @@ function settingsHTML() {
             </div>
             <div class="settings-row">
               <div class="settings-row-info"><b>自动锁定</b><small>${ui.remembered ? '保持登录期间暂停；手动锁定仍会关闭免密' : '离开电脑或手机一段时间后自动上锁'}</small></div>
-              <select id="autoLock" class="input" style="width:104px;min-height:32px;font-size:calc(12px * var(--user-font-scale))">
-                ${[0, 15, 30, 60].map((m) => `<option value="${m}" ${Number(s.autoLockMin) === m ? 'selected' : ''}>${m ? `${m} 分钟` : '不自动'}</option>`).join('')}
+              <select id="autoLock" aria-label="自动锁定" ${ui.remembered ? 'disabled' : ''} class="input" style="width:104px;min-height:32px;font-size:calc(12px * var(--user-font-scale))">
+                ${[0, 1, 5, 10, 15, 30, 60, 120].map((m) => `<option value="${m}" ${Number(s.autoLockMin) === m ? 'selected' : ''}>${m ? `${m} 分钟` : '不自动'}</option>`).join('')}
               </select>
             </div>
             <div class="settings-row">
@@ -2223,25 +2257,23 @@ function settingsHTML() {
             </div>
             ${isNativeApp() ? '' : '<div class="settings-row"><div class="settings-row-info"><b>手机 App</b><small>添加到主屏幕，像 App 一样打开；iPhone 需 Safari 分享 → 添加到主屏幕</small></div><button class="btn btn--sm btn--ghost" data-action="install" type="button">安装</button></div>'}
             <div class="settings-row">
-              <div class="settings-row-info"><b>日程闹钟</b><small>${notifyGranted ? (isNativeApp() ? '系统闹钟已开启：关掉应用也会提醒' : '已开启：重要日程到点通知') : (isNativeApp() ? '重要日程会通过 Android 系统通知提醒' : '重要日程可以设提醒；网页版需保持应用打开，导出 .ics 可交给系统日历')}</small></div>
+              <div class="settings-row-info"><b>日程闹钟</b><small>${notifyGranted ? (isNativeApp() ? '系统闹钟已开启：关掉应用也会提醒' : '浏览器允许通知，网页版需保持聚仁打开') : (isNativeApp() ? '重要日程会通过 Android 系统通知提醒' : '重要日程可以设提醒；网页版需保持应用打开，导出 .ics 可交给系统日历')}</small></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button class="btn btn--sm btn--ghost" data-action="enable-notifications" type="button">${notifyGranted ? '已开启' : '开启提醒'}</button>
+                <button class="btn btn--sm btn--ghost" data-action="enable-notifications" ${notifyGranted?"disabled":""} type="button">${notifyGranted ? '已开启' : '开启提醒'}</button>
                 <button class="btn btn--sm btn--ghost" data-action="test-notification" type="button">测试</button>
               </div>
             </div>
           </div>
-          <div class="settings-actions" style="margin-top:13px">
-            <button class="btn btn--sm btn--soft" data-action="export-backup" type="button">${icon('shield', 14)} 导出加密备份</button>
-            <button class="btn btn--sm btn--ghost" data-action="import-backup" type="button">${icon('upload', 14)} 恢复备份</button>
-            <button class="btn btn--sm btn--danger" data-action="delete-account" type="button">${icon('trash', 13)} 删除空间</button>
-          </div>
+          <button class="btn btn--sm btn--soft" data-group="backup" type="button">查看数据与备份</button>
+          <details class="danger-zone"><summary>删除学习空间</summary><p>删除会清除本机该空间的记录。请先导出加密备份。</p>
+          <button class="btn btn--sm btn--danger" data-action="delete-account" type="button">${icon('trash',13)} 删除空间</button></details>
           <p class="sheet-note">忘记登录密码无法找回；建议每月导出一次加密备份，备份密码可以单独设置。</p>
         </section>
 
 
-        <section class="settings-card">
+        <section class="settings-card" data-part="coach" data-keywords="个人资料 姓名 目标 记忆 学习时段">
           <h3>我的档案</h3>
-          <p>教练会把专业、目标和学习习惯写进长期记忆；这些内容不会离开你的加密仓库。</p>
+          <p>档案保存在本机，修改后点保存。启用外部模型时，相关学习信息会随请求发送。</p>
           <div class="settings-section">
             <div class="form-grid form-grid--2">
               <label class="field"><span>称呼</span><input id="pfName" value="${esc(state.profile.name || '')}" maxlength="20"></label>
@@ -2259,7 +2291,7 @@ function settingsHTML() {
           </div>
         </section>
 
-        <section class="settings-card">
+        <section class="settings-card" data-part="coach" data-keywords="模型 接口 api key 网关 教练 助手">
           <h3>AI 引擎</h3>
           <p>默认增强本地教练，支持近期上下文与离线知识；也可以填写自己的 API Key，或使用服务器网关。</p>
           <div class="settings-section">
@@ -2291,21 +2323,22 @@ function settingsHTML() {
               <button class="btn btn--sm btn--ghost" data-action="ai-test" type="button">测试连接</button>
             </div>` : ''}
           </div>
-          <p class="sheet-note">比赛演示建议先用本地推演；需要展示大模型时，可填自己的 Key，或在终端设置 <code style="font-family:var(--mono);font-size:calc(9px * var(--user-font-scale))">LLM_API_KEY</code> 后运行 <code style="font-family:var(--mono);font-size:calc(9px * var(--user-font-scale))">python3 scripts/serve.py</code>。</p>
+          <p class="sheet-note">切换模式即时生效。启用外部模型时，题目与相关学习资料会发送至你选择的服务。</p>
         </section>
 
-        <section class="settings-card">
+        ${studyDefaults(ALARM_OPTIONS,nextFocusMinutes)}
+        <section class="settings-card" data-part="tools" data-keywords="城市 地区 定位 气温">
           <h3>天气与位置</h3>
           <p>天气只用于时间轴的影响层。请求只包含城市经纬度，不包含你的错题或日程。</p>
           <div class="settings-section">
             <div class="city-current">
-              <div><b>${esc(s.city?.name || '北京')}</b><small>${s.city?.lat?.toFixed?.(2) || '39.90'}, ${s.city?.lon?.toFixed?.(2) || '116.41'} · ${state.weather?.source === 'open-meteo' ? 'Open-Meteo 实时预报' : ui.weatherBusy ? '示例天气 · 正在获取实时预报' : '示例天气（实时获取失败）'}</small></div>
+              <div><b>${esc(s.city?.name || '北京')}</b><small>${s.city?.lat?.toFixed?.(2) || '39.90'}, ${s.city?.lon?.toFixed?.(2) || '116.41'} · <span id="citySource">${state.weather?.source === 'open-meteo' ? 'Open-Meteo 实时预报' : ui.weatherBusy ? '正在获取预报' : '示例天气（实时获取失败）'}</span></small></div>
               <button class="btn btn--sm btn--ghost" data-action="open-city" type="button">更换</button>
             </div>
           </div>
         </section>
 
-        <section class="settings-card">
+        <section class="settings-card" data-part="tools" data-keywords="天气 专注 番茄钟 截止日期 模块 开关">
           <h3>模块实验室</h3>
           <p>新功能以模块方式接入。开关只改变界面与计算，不删除已有数据。</p>
           <div class="module-grid">
@@ -2325,10 +2358,10 @@ function settingsHTML() {
               <label class="switch"><input type="checkbox" role="switch" aria-label="专注舱" data-module="focus" ${state.modules.focus ? 'checked' : ''}><i aria-hidden="true"></i></label>
             </div>
           </div>
-          <p class="sheet-note">扩展协议：模块声明 id / version / dataSchema / migrations，只新增字段，不删除旧数据。</p>
+          <p class="sheet-note">正在计时或暂停时，关闭专注舱会结束本次计时。</p>
         </section>
 
-        <section class="settings-card settings-card--full">
+        <section class="settings-card settings-card--full" data-part="backup" data-keywords="导出 恢复 备份 合并 导入 文件 数据 日历 分享 安装">
           <h3>数据与版本</h3>
           <p>所有记录都在本地加密仓库。升级、导入、换设备都走同一套迁移与合并逻辑。</p>
           <div class="data-grid">
@@ -2339,6 +2372,7 @@ function settingsHTML() {
           </div>
           <div class="schema-line"><span>SCHEMA <b>v${state.schemaVersion}</b> · 上次备份 <b>${state.meta.lastBackupAt ? timeAgo(state.meta.lastBackupAt) : '从未'}</b> · 加密仓库 <b>${(bytes / 1024).toFixed(1)} KB</b></span></div>
           <div class="settings-actions" style="margin-top:12px">
+            <button class="btn btn--sm btn--primary" data-action="export-backup" type="button">${icon('shield',14)} 导出加密备份</button>
             <button class="btn btn--sm btn--soft" data-action="export-json" type="button">${icon('download', 14)} 导出明文 JSON</button>
             <button class="btn btn--sm btn--ghost" data-action="export-ics" type="button">${icon('calendar', 14)} 导出 .ics</button>
             <button class="btn btn--sm btn--ghost" data-action="import-backup" type="button">${icon('upload', 14)} 合并备份</button>
@@ -2475,19 +2509,19 @@ function openSelectedDay() {
 
 function openEventSheet(existing = null, defaults = {}) {
   const date = defaults.date || todayISO();
-  const nextQuarter = Math.min(1439, Math.ceil(currentTimeMinutes() / 15) * 15);
+  const nextQuarter = Math.min(1438, Math.ceil(currentTimeMinutes() / 15) * 15);
   const start = defaults.start || (isToday(date) ? hhmmOf(nextQuarter) : '09:00');
   const ev = existing || {
     id: '',
     title: defaults.title || '',
     date,
     start,
-    end: defaults.end || hhmmOf(minutesOf(start) + 60),
+    end: defaults.end || hhmmOf(Math.min(1439, minutesOf(start) + prefs.duration)),
     category: defaults.category || 'activity',
     location: '',
     notes: '',
     importance: 'normal',
-    alarm: 0,
+    alarm: prefs.alarm,
     done: false,
   };
   const isEdit = Boolean(ev.id);
@@ -2544,7 +2578,7 @@ function openEventAt(rail, event) {
   minutes = Math.round(minutes / 30) * 30;
   minutes = Math.max(360, Math.min(1410, minutes));
   const start = hhmmOf(minutes);
-  const end = hhmmOf(Math.min(1439, minutes + 60));
+  const end = hhmmOf(Math.min(1439, minutes + prefs.duration));
   openEventSheet(null, { date: rail.dataset.date, start, end });
 }
 
@@ -3094,6 +3128,7 @@ async function doCitySearch() {
   if (btn) btn.disabled = true;
   try {
     const results = await searchCity(q);
+    if(!state || !btn?.isConnected || !$('#sheet').open)return;
     ui.cityResults = results;
     if (!results.length) {
       renderCitySheet('没有找到这个城市，换个写法试试');
@@ -3101,6 +3136,7 @@ async function doCitySearch() {
     }
     renderCitySheet();
   } catch (err) {
+    if(!state || !btn?.isConnected || !$('#sheet').open)return;
     renderCitySheet(`搜索失败：${err.message}`);
   }
 }
@@ -3119,9 +3155,11 @@ async function chooseCity(index) {
 }
 
 function useLocation() {
+  const owner=state,cityForm=$('#cityForm');
   if (!navigator.geolocation) { showToast('这个浏览器不支持定位', 'error'); return; }
   showToast('正在读取位置…');
   navigator.geolocation.getCurrentPosition((pos) => {
+    if(!state || state!==owner || !cityForm?.isConnected || !$('#sheet').open)return;
     const city = {
       name: '当前位置',
       lat: Number(pos.coords.latitude.toFixed(4)),
@@ -3132,6 +3170,7 @@ function useLocation() {
     store.persistSoon(0);
     closeSheet();
     renderShell();
+    if(ui.view==='settings')renderView();
     refreshWeather(true);
     showToast('已使用当前位置');
   }, (err) => {
@@ -3512,6 +3551,8 @@ async function handleAction(action, ds = {}, el = null) {
       saveOnboarding(true);
       break;
     case 'save-profile': {
+      if(!$('#pfName').value.trim()){showToast('请填写称呼','error');$('#pfName').focus();break;}
+      const previousProfile={...state.profile};
       state.profile.name = $('#pfName')?.value.trim() || state.profile.name;
       state.profile.major = $('#pfMajor')?.value.trim() || '';
       state.profile.grade = $('#pfGrade')?.value || '';
@@ -3519,7 +3560,10 @@ async function handleAction(action, ds = {}, el = null) {
       state.profile.goal = $('#pfGoal')?.value.trim() || '';
       state.profile.memoryNotes = $('#pfNotes')?.value.trim() || '';
       state.profile.onboardingDone = true;
-      store.persistSoon(0);
+      const owner=state;
+      try{store.touch();await store.flush();}catch(err){owner.profile=previousProfile;showToast('保存失败，档案草稿已保留','error');break;}
+      if(owner!==state)break;
+      profileDraft={};
       renderShell();
       renderView();
       showToast('档案已保存，下一次分析会带上这些记忆');
@@ -3616,7 +3660,7 @@ function handleViewClick(event) {
 }
 
 function handleViewKeydown(event) {
-  if (event.target.id === 'chatInput' && event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+  if (event.target.id === 'chatInput' && event.key === 'Enter' && (prefs.enter || event.ctrlKey || event.metaKey) && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault();
     sendChat();
     return;
@@ -3628,6 +3672,7 @@ function handleViewKeydown(event) {
 }
 
 function handleViewInput(event) {
+  if(/^pf(Name|Major|Window|Goal|Grade|Notes)$/.test(event.target.id))profileDraft[event.target.id]=event.target.value;
   if (event.target.id === 'bookSearch') {
     ui.bookSearch = event.target.value;
     $('#bookResults').innerHTML = bookResults();
@@ -3716,6 +3761,7 @@ async function handleViewChange(event) {
       return;
     }
     if (ui.focus.running) return;
+    nextFocusMinutes=value;
     ui.focus.total = value * 60;
     ui.focus.remaining = ui.focus.total;
     try { localStorage.setItem('juren.focus.minutes', String(value)); } catch (_) { /* 本次仍有效 */ }
@@ -3733,7 +3779,18 @@ async function handleViewChange(event) {
     renderView();
     showToast(target.value === 'server' ? '已切换到服务器网关，正在检测连接' : target.value === 'direct' ? '已切换到自己的 API，请填写 Key' : '已切换到本地推演');
   } else if (target.id === 'apiBaseUrl') {
-    state.profile.settings.apiBaseUrl = target.value.trim() || 'https://api.deepseek.com';
+    const url=target.value.trim()||'https://api.deepseek.com';
+    try{
+      const parsed=new URL(url);
+      if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw Error();
+      if(state.profile.settings.apiKey && parsed.origin!==new URL(state.profile.settings.apiBaseUrl||'https://api.deepseek.com').origin){
+        state.profile.settings.apiKey='';
+        $('#apiKey').value='';
+        showToast('已切换服务，请重新填写对应的 Key');
+      }
+    }catch{target.value=state.profile.settings.apiBaseUrl||'https://api.deepseek.com';showToast('请输入完整的模型服务地址','error');return;}
+    state.profile.settings.apiBaseUrl=url;
+    target.value=url;
     store.persistSoon();
     updateAiStatusDom();
     showToast('API 地址已保存');
@@ -3748,6 +3805,7 @@ async function handleViewChange(event) {
     showToast('模型名称已保存');
   } else if (target.dataset.module) {
     const key = target.dataset.module;
+    if(key==='focus' && !target.checked && (ui.focus.running||ui.focus.remaining<ui.focus.total) && !confirm('关闭专注舱将结束本次计时，确定关闭吗？')){target.checked=true;return;}
     state.modules[key] = target.checked;
     if (key === 'focus' && !target.checked) resetFocus();
     store.persistSoon(0);
@@ -3819,9 +3877,14 @@ async function handleSheetChange(event) {
       showToast(`读取失败：${err.message}`, 'error');
     }
   }
+  if (target.id==='evEnd') target.dataset.manual='true';
+  if (target.id==='evStart' && target.value && !$('#eventForm').dataset.id && !$('#evEnd').dataset.manual){
+    $('#evEnd').value=hhmmOf(Math.min(1439,minutesOf(target.value)+prefs.duration));
+  }
+  if (target.id==='evAlarm') target.dataset.manual='true';
   if (target.id === 'evImportance') {
     const alarm = $('#evAlarm');
-    if (alarm && target.value !== 'normal' && Number(alarm.value) === 0) {
+    if (alarm && !alarm.dataset.manual && target.value !== 'normal' && Number(alarm.value) === 0) {
       alarm.value = '30';
       showToast('重要日程已默认提前 30 分钟提醒，可改回不提醒');
     }
