@@ -1,0 +1,289 @@
+/* Calendar surfaces. Shared tint, density, light and typography come from the active theme. */
+:root[data-theme] #appView .coach-avatar-art{
+  flex:none;width:36px;height:36px;border-radius:50%;border:1px solid #ffe5b8a1;
+  background:#103937 url('./coach-owl.webp') center/cover no-repeat;
+  box-shadow:0 0 0 2px var(--prism-fog),inset 0 1px 3px #fff6,0 3px 10px #031f2536;
+}
+:root[data-theme] #appView .chat-head .coach-avatar-art{width:46px;height:46px}
+#appView[data-view=timeline] {
+  --cal-accent:var(--jewel);
+  --grid-edge:color-mix(in srgb,var(--ink) 13%,transparent);
+  --cal-tint:color-mix(in srgb,var(--prism-tint) 11%,transparent);
+  --cal-glass:color-mix(in srgb,var(--surface) calc(var(--density) - 9%),transparent);
+  --cal-frost:blur(calc(var(--blur81,22px)*.69 + var(--mist-blur,0px))) saturate(128%);
+  --lens-edge:inset 0 1.5px 1px var(--prism-light),inset 1.5px 0 1.5px var(--prism-edge),inset -1px -1.5px 1px var(--lip),inset 0 -4px 9px #2437560a;
+  --lens-depth:0 14px 34px -17px #1d2c4733,0 4px 10px -6px #101d3330;
+  --height:clamp(505px,calc(100dvh - 265px),870px);
+  --hour:clamp(60px,calc(64px * var(--user-font-scale)),86px);
+  --axis:56px;
+  --cal-small:clamp(12px,calc(12px * var(--user-font-scale)),16px);
+}
+:root[data-theme] #appView[data-view=timeline] :is(.cal-toolbar,.cal-paper,.cal-detail,.cal-mini,.study-launcher,.today-panel,.focus-strip,.day-plan-card,.cal-extras,.motivation-quote){
+  --reflection:radial-gradient(ellipse 200px 80px at var(--gleam,22%) -28px,var(--prism-light),transparent);
+  position:relative;border-radius:24px;color:var(--ink);
+  background:var(--reflection),linear-gradient(137deg,var(--glint),transparent 33% 75%,var(--glint)),var(--cal-glass);
+  border:1px solid var(--prism-edge);box-shadow:var(--lens-edge),var(--lens-depth);
+  -webkit-backdrop-filter:var(--cal-frost);backdrop-filter:var(--cal-frost)
+}
+:root[data-theme] #appView[data-view=timeline] .cal-paper {background:var(--reflection),var(--shine),var(--prism-fog)}
+:root[data-theme] #appView[data-view=timeline] .topbar {
+  background:var(--prism-gloss),var(--cal-glass);box-shadow:0 6px 20px #1626420c,inset 0 -1px 1px var(--prism-edge);
+  -webkit-backdrop-filter:var(--cal-frost);backdrop-filter:var(--cal-frost);z-index:21
+}
+:root[data-theme] #appView[data-view=timeline] #quickAddBtn,.cal-add{
+  --key-ink:white;--glint:#fff2;--lip:#fff9;--fill:color-mix(in srgb,var(--jewel) 90%,transparent);
+  --edge:#ffffff69;text-shadow:0 1px 2px #0003
+}
+:root[data-theme] #appView[data-view=timeline] :is(.cal-shell,.cal-extras,.cal-mini) button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+  font:550 clamp(14px,calc(14px * var(--user-font-scale)),19px)/1.35 var(--sans);
+  font-variant-numeric:tabular-nums;padding:0;letter-spacing:normal
+}
+:root[data-theme] #appView .cal-shell {scroll-margin-top:84px;font-variant-numeric:tabular-nums}
+.cal-toolbar,.cal-stepper,.cal-modes,.cal-foot,.cal-status,.cal-mini-head,.cal-subhead,.cal-list-date,.cal-extras{display:flex;align-items:center;gap:8px}
+.cal-toolbar {padding:10px 14px 10px 22px;margin-bottom:14px;gap:14px;flex-wrap:wrap}
+.cal-title {margin-right:auto}
+.cal-title label{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.cal-title label b {font:660 clamp(22px,calc(23px * var(--user-font-scale)),31px)/1.25 var(--sans);letter-spacing:-.02em}
+.cal-title label svg {color:var(--ink-2)}
+.cal-title input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.cal-title label:focus-within{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
+.cal-title small {display:block;font-size:var(--cal-small);margin-top:4px;color:var(--ink-2)}
+.cal-modes,.cal-stepper {padding:4px;border-radius:99px;gap:2px;background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 0 1px 3px #17203c1c,0 1px 1px var(--lip)}
+:root[data-theme] #appView[data-view=timeline] :is(.cal-modes button,.cal-stepper button,.cal-options){border-radius:99px;min-height:36px;min-width:37px}
+:root[data-theme] #appView[data-view=timeline] .cal-modes button {padding:0 18px}
+:root[data-theme] #appView[data-view=timeline] .cal-stepper [data-action=cal-today]{padding:0 13px}
+:root[data-theme] #appView[data-view=timeline] .cal-options{position:relative;width:42px;height:42px}
+.cal-options i {position:absolute;width:7px;height:7px;top:4px;right:4px;border-radius:50%;background:var(--prism-tint)}
+:root[data-theme] #appView[data-view=timeline] :is(.cal-modes button[aria-pressed=false],.cal-stepper [data-action=cal-today],.cal-date,.cal-mini-head button,.cal-open,.cal-list-date [data-action=cal-date],.cal-foot button) {
+  color:var(--ink);background:transparent;box-shadow:none;border:1px solid transparent;
+  backdrop-filter:none;-webkit-backdrop-filter:none
+}
+:root[data-theme] #appView[data-view=timeline] .cal-modes button[aria-pressed=true] {--fill:var(--prism-card);--edge:var(--lip);box-shadow:var(--lens-edge),0 2px 6px #10152e23;font-weight:700}
+.cal-space {display:grid;grid-template-columns:minmax(0,1fr) clamp(242px,20vw,335px);gap:16px;align-items:stretch}
+.cal-paper,.cal-detail {min-width:0;overflow:hidden}
+.cal-paper {display:flex;flex-direction:column}
+.cal-scroll,.cal-list {height:var(--height);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--grid-edge) transparent}
+.cal-scroll:focus-visible {outline:2px solid var(--prism-tint);outline-offset:-3px}
+.cal-week-head,.cal-grid {display:grid;grid-template-columns:var(--axis) repeat(7,minmax(0,1fr))}
+.cal-week-head {position:sticky;top:0;z-index:4;align-items:stretch;background:var(--shine),var(--prism-card);backdrop-filter:var(--cal-frost);-webkit-backdrop-filter:var(--cal-frost);border-bottom:1px solid var(--grid-edge);padding-block:7px}
+.cal-week-head>span {align-self:center;color:var(--ink-2);font-size:var(--cal-small);text-align:center}
+:root[data-theme] #appView[data-view=timeline] .cal-date {border-radius:15px;flex-direction:column;gap:2px;position:relative}
+:root[data-theme] #appView[data-view=timeline] .cal-week-head .cal-date {margin-inline:4px;padding:4px 0 2px;min-height:65px}
+.cal-week-head .cal-date span:first-child,.cal-dow {color:var(--ink-2);font-size:var(--cal-small)}
+.cal-week-head .cal-date b {font-size:clamp(19px,calc(21px * var(--user-font-scale)),26px);font-weight:600;line-height:1.2}
+.cal-week-head small {display:flex;gap:3px;align-items:center;color:var(--ink-2);font-size:12px}
+:root[data-theme] #appView[data-view=timeline] .cal-date[aria-current=date] b {color:color-mix(in srgb,var(--prism-tint) 70%,var(--ink));font-weight:780;text-decoration:underline;text-underline-offset:3px}
+:root[data-theme] #appView[data-view=timeline] :is(.cal-date[aria-pressed=true],.cal-list-date button[aria-pressed=true]){
+  background:radial-gradient(ellipse at 30% -20%,var(--glint),transparent 60%),var(--shine),color-mix(in srgb,var(--prism-tint) 20%,var(--prism-fog));
+  box-shadow:var(--lens-edge),0 3px 8px #15233b14;border:1px solid color-mix(in srgb,var(--prism-tint) 48%,transparent)
+}
+.cal-grid {height:calc(24 * var(--hour));position:relative;margin-bottom:12px}
+.cal-hours {text-align:center}
+.cal-hours time {display:block;height:var(--hour);font:500 var(--cal-small)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink-2);transform:translateY(-6px)}
+.cal-hours time:first-child{transform:translateY(2px)}
+.cal-column {position:relative;cursor:crosshair;border-left:1px solid var(--grid-edge);
+  background:linear-gradient(to bottom,var(--grid-edge) 1px,transparent 1px 50%,color-mix(in srgb,var(--grid-edge) 44%,transparent) 50% calc(50% + 1px),transparent calc(50% + 1px)) 0 0 / 100% var(--hour)}
+.cal-column:nth-last-child(-n+2){background-color:color-mix(in srgb,var(--ink) 2%,transparent)}
+.cal-column.chosen {background-color:color-mix(in srgb,var(--prism-tint) 7%,transparent)}
+.cal-now,.cal-hover {position:absolute;left:0;right:0;pointer-events:none;z-index:3}
+.cal-now {height:2px;background:#d54c57;box-shadow:0 0 0 1px #fff6}
+.cal-now::before {content:'';position:absolute;top:-3px;left:-4px;width:8px;height:8px;border-radius:50%;background:inherit}
+.cal-hover {display:none;font-size:12px;text-align:center;padding:4px 0;border-radius:9px;line-height:1.2;background:var(--prism-card);border:1px dashed var(--prism-tint);color:var(--ink)}
+[data-kind=course] {--stripe:#4782be}
+[data-kind=exam] {--stripe:#cf556a}
+[data-kind=deadline] {--stripe:#ae7095}
+[data-kind=activity] {--stripe:#288a79}
+[data-kind=personal] {--stripe:#b38237}
+[data-kind=meeting] {--stripe:#8075c8}
+.cal-deadlines [data-kind=deadline] {--stripe:#d1583b}
+.cal-dots {height:6px;display:flex;align-items:center;gap:3px}
+.cal-dots i {width:5px;height:5px;border-radius:99px;background:var(--stripe)}
+:root[data-theme] #appView[data-view=timeline] .cal-column .cal-block {
+  position:absolute;overflow:hidden;flex-direction:column;justify-content:start;align-items:stretch;gap:3px;
+  padding:5px 5px 4px 8px;border-radius:10px;text-align:left;z-index:2;scroll-margin:105px 0 14px;
+  --fill:color-mix(in srgb,var(--stripe) 24%,var(--prism-card));--edge:color-mix(in srgb,var(--stripe) 42%,var(--prism-edge));
+  border-inline-start:3px solid var(--stripe);box-shadow:inset 0 1px 1px var(--lip),inset 0 -1px 1px var(--glint),0 2px 4px #1329310b;
+  -webkit-backdrop-filter:none;backdrop-filter:none
+}
+.cal-block :is(b,time,small),.cal-previews span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.cal-block b {font-size:clamp(13px,calc(13px * var(--user-font-scale)),17px);flex:none;line-height:1.25}
+.cal-block :is(time,small) {font:500 var(--cal-small)/1.23 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+:root[data-theme] #appView[data-view=timeline] .cal-column .cal-block.narrow {padding-inline:3px 2px}
+.cal-block.narrow b {font-size:var(--cal-small)}
+.cal-block.brief :is(time,small),.cal-block.narrow small {display:none}
+:root[data-theme] #appView[data-view=timeline] .cal-block.brief {justify-content:center;padding-block:0}
+.cal-block i {position:absolute;inset:2px 2px auto auto;width:5px;height:5px;background:#d35051;border-radius:50%}
+.finished b,.cal-previews .finished {text-decoration:line-through;font-weight:450;opacity:.72}
+.cal-foot {padding:8px 15px;justify-content:space-between;border-top:1px solid var(--grid-edge);background:var(--shine);margin-top:auto}
+.cal-status {flex-wrap:wrap;gap:4px 12px;color:var(--ink-2);font-size:var(--cal-small)}
+:root[data-theme] #appView[data-view=timeline] .cal-foot button {min-height:32px;font-size:var(--caption-size);flex:none}
+:root[data-theme] #appView[data-view=timeline] .cal-foot [data-action=cal-conflicts]{color:color-mix(in srgb,#df4854 65%,var(--ink));font-weight:650}
+.cal-status:has(button) .cal-tip {display:none}
+/* Selected day, full title and one-tap status. */
+.cal-detail {display:flex;flex-direction:column;height:calc(var(--height) + 51px)}
+.cal-land {flex:none;position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;isolation:isolate;overflow:hidden;border-radius:20px;margin:6px;min-height:clamp(128px,17vh,190px);color:white;padding:18px;
+  background:linear-gradient(30deg,#0c1526cd,transparent 85%),var(--soften),var(--landscape) 75% 43% /cover;background-blend-mode:normal,saturation,normal;box-shadow:var(--lens-edge)}
+.cal-land>div,.cal-weather {z-index:2;text-shadow:0 1px 5px #14203380}
+.cal-land h3 {font-size:clamp(23px,calc(26px * var(--user-font-scale)),34px);margin:3px 0 0}
+.cal-land span {font-size:var(--caption-size)}
+.cal-weather {align-self:flex-start;display:inline-flex;gap:4px;align-items:center;background:#14223662;border-radius:99px;padding:6px 10px;border:1px solid #ffffff70;backdrop-filter:blur(8px)}
+.cal-agenda {display:flex;flex-direction:column;flex:1;min-height:0;padding:12px 16px 16px;gap:13px}
+.cal-subhead {justify-content:space-between}
+.cal-subhead b {font-size:var(--body-size)}
+.cal-subhead span,.cal-row :is(time,small),.cal-empty span,.cal-vacant {font-size:var(--caption-size);color:var(--ink-2)}
+.cal-rows {overflow:auto;scrollbar-width:thin;flex:1}
+.cal-row {display:flex;align-items:flex-start;gap:4px;padding:10px 0;border-top:1px solid var(--grid-edge)}
+:root[data-theme] #appView[data-view=timeline] .cal-row [data-action=cal-done] {border-radius:50%;width:24px;height:24px;min-width:24px;margin:5px 6px 0 2px;border:2px solid var(--stripe);position:relative}
+.cal-row [data-action=cal-done]::before {content:'';position:absolute;inset:-8px}
+.cal-row.finished button[aria-pressed=true]{--fill:color-mix(in srgb,var(--stripe) 32%,var(--prism-fog))}
+:root[data-theme] #appView[data-view=timeline] .cal-open {flex:1;align-items:start;flex-direction:column;gap:4px;padding:3px;text-align:left}
+.cal-open b {font-size:var(--body-size);overflow-wrap:anywhere;line-height:1.45}
+.cal-open small {overflow-wrap:anywhere;max-width:100%}
+.cal-open em {font:600 var(--caption-size) var(--sans);color:color-mix(in srgb,#de5566 64%,var(--ink))}
+.cal-empty {display:grid;place-content:center;justify-items:center;gap:10px;flex:1;min-height:80px}
+:root[data-details=true] .cal-empty i {width:112px;height:104px;background:var(--object-art) center/contain no-repeat;filter:saturate(var(--chroma))}
+:root[data-theme] #appView[data-view=timeline] .cal-detail .cal-add {flex:none;min-height:44px;border-radius:99px}
+.cal-extras {margin-top:15px;padding:7px;gap:7px;margin-bottom:12px}
+:root[data-theme] #appView[data-view=timeline] .cal-extras button {flex:1;min-height:44px;border-radius:18px}
+.cal-switches {display:grid;gap:12px}
+.cal-switches button {display:flex;align-items:center;justify-content:space-between;gap:8px;font:550 var(--body-size) var(--sans);min-height:48px;padding:10px 16px;text-align:left}
+.cal-switches button.btn {justify-content:center}
+.cal-switches button span {color:var(--ink-2);font-size:var(--caption-size)}
+/* Mini month and full month share the same Monday-based grid. */
+.cal-matrix {display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal-mini {padding:12px 6px;margin-block:18px 8px}
+.cal-mini-head {padding:0 4px 7px 6px;gap:3px}
+.cal-mini-head b {margin-right:auto;font-size:14px}
+:root[data-theme] #appView[data-view=timeline] .cal-mini-head button {width:28px;height:28px;border-radius:99px}
+.cal-dow {text-align:center;padding-block:6px}
+:root[data-theme] #appView[data-view=timeline] .cal-tiny .cal-date {min-height:29px;border-radius:10px;gap:1px;font-size:13px}
+.cal-tiny b {font-weight:520}
+.cal-tiny .cal-dots {height:3px}
+.cal-tiny .cal-dots i {width:3px;height:3px}
+.cal-date.outside b {font-weight:400;opacity:.54}
+.cal-month {min-height:var(--height);grid-template-rows:auto;grid-auto-rows:1fr;padding:8px;gap:2px}
+:root[data-theme] #appView[data-view=timeline] .cal-month .cal-date {align-items:stretch;justify-content:start;text-align:left;padding:7px 6px;gap:3px;border-radius:12px;border-top-color:var(--grid-edge)}
+.cal-month .cal-dots {display:none}
+.cal-month .cal-date b {padding-inline:4px;font-size:var(--body-size)}
+.cal-previews {display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0}
+.cal-previews span {display:block;padding:3px 4px;font-size:var(--cal-small);font-weight:520;border-radius:5px;background:color-mix(in srgb,var(--stripe) 17%,transparent);border-left:2px solid var(--stripe)}
+.cal-previews small {color:var(--ink-2);padding-left:4px}
+.cal-list {padding:12px}
+.cal-list section {padding:6px 12px 12px;border-bottom:1px solid var(--grid-edge);border-radius:16px}
+.cal-list .chosen {background:var(--cal-tint)}
+.cal-list-date {justify-content:space-between}
+:root[data-theme] #appView[data-view=timeline] .cal-list-date button {padding:8px 12px;min-height:38px;gap:10px}
+.cal-list .cal-row {gap:10px;padding:8px 0;align-items:center}
+:root[data-theme] #appView[data-view=timeline] .cal-list .cal-open {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 14px}
+.cal-list .cal-open em {grid-column:2/-1}
+.cal-vacant {padding-left:14px}
+@media(hover:hover){
+  :root[data-theme] #appView[data-view=timeline] :is(.cal-date,.cal-open,.cal-mini-head button,.cal-foot button):hover {background:var(--cal-tint)}
+  :root[data-theme] #appView[data-view=timeline] .cal-block:hover {z-index:3;outline:1px solid var(--stripe)}
+  .cal-column:hover:not(:has(.cal-block:hover)) .cal-hover:not(:empty) {display:block}
+}
+@media(min-width:981px){
+  :root[data-theme] #appView[data-view=timeline] {grid-template-columns:232px minmax(0,1fr)}
+  :root[data-theme] #appView[data-view=timeline] .sidebar {padding:18px 12px;overflow:auto;background:var(--shine),var(--cal-glass);backdrop-filter:var(--cal-frost);-webkit-backdrop-filter:var(--cal-frost)}
+  :root[data-theme] #appView[data-view=timeline] .sidebar-brand {padding-bottom:18px;align-items:center}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-item {min-height:48px;padding:7px 10px;border-radius:17px}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-item small {display:none}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-item:not(.is-active) {background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-item:hover {background:var(--prism-fog)}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-item.is-active::before {display:none}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-icon {width:31px;height:31px;padding:6px}
+  :root[data-theme] #appView[data-view=timeline] .sidebar-foot {margin-top:auto}
+  :root[data-theme] #appView[data-view=timeline] .sidebar-focus {padding:10px 3px;margin:8px 3px 16px;overflow-wrap:anywhere}
+  :root[data-theme] #appView[data-view=timeline] .sidebar-focus::before {display:none}
+  :root[data-theme] #appView[data-view=timeline] .main {padding-inline:clamp(16px,1.9vw,38px)}
+  :root[data-theme] #appView[data-view=timeline] .topbar {height:70px;padding-inline:clamp(16px,1.9vw,38px);margin-inline:clamp(-38px,-1.9vw,-16px)}
+  :root[data-theme] #appView[data-view=timeline] .topbar-title {display:flex;flex-direction:row-reverse;align-items:baseline;gap:15px}
+  :root[data-theme] #appView[data-view=timeline] .topbar h1 {font:650 22px var(--sans)}
+  :root[data-theme] #appView[data-view=timeline] #viewRoot {max-width:1900px;padding-top:17px}
+  :root[data-theme] #appView[data-view=timeline] .hero-grid {margin-top:16px}
+}
+@media(min-width:981px) and (max-height:855px){
+  #appView[data-view=timeline] .sidebar-focus {display:none}
+}
+@media(min-width:981px) and (max-width:1210px){
+  :root[data-theme] #appView[data-view=timeline]{grid-template-columns:90px minmax(0,1fr)}
+  #appView[data-view=timeline] .sidebar :is(.sidebar-tag,.nav-level-badge,.sidebar-focus,.user-meta,.chev,#miniMonth,.brand-lockup>span:last-child){display:none}
+  :root[data-theme] #appView[data-view=timeline] .sidebar :is(.nav-item,.sidebar-brand,.user-chip,.lock-btn){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding-inline:2px}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-item b {font-size:13px}
+  :root[data-theme] #appView[data-view=timeline] .sidebar .nav-item--book>span:last-child {display:block}
+}
+@media(max-width:980px){
+  :root[data-theme] #appView[data-view=timeline] .mobile-page-title {display:none}
+  :root[data-theme] #appView[data-view=timeline] .topbar-title h1 {opacity:1;font:650 17px var(--sans)}
+  :root[data-theme] #appView[data-view=timeline] #viewRoot {padding-top:12px}
+  .cal-space {grid-template-columns:minmax(0,1fr)}
+  .cal-detail {height:auto}
+  .cal-rows {overflow:visible}
+  .cal-land {min-height:105px}
+  .cal-agenda {gap:8px}
+  .cal-toolbar {padding:10px 12px;gap:8px}
+  .cal-list {height:auto}
+  .cal-shell[data-mode=list] .cal-detail {display:none}
+  :root[data-theme] #appView[data-view=timeline] .hero-grid {margin-top:14px}
+}
+@media(max-width:760px){
+  .cal-grid,.cal-tip,.cal-week-head>span,.cal-previews,.cal-week-head small {display:none}
+  .cal-scroll {height:auto;overflow:visible}
+  .cal-week-head {position:relative;grid-template-columns:repeat(7,minmax(0,1fr));background:transparent;padding:6px 4px;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .cal-week-head,.cal-month,.cal-list {touch-action:pan-y pinch-zoom}
+  :root[data-theme] #appView[data-view=timeline] .cal-week-head .cal-date {margin:0;min-height:68px;gap:4px}
+  :root[data-theme] #appView[data-view=timeline] .cal-week-head .cal-date span:first-child {font-size:12px}
+  .cal-toolbar {display:grid;grid-template-columns:1fr auto auto;align-items:center;padding:12px 10px 9px;gap:9px 6px;margin-bottom:10px}
+  .cal-title {padding-left:4px}
+  .cal-title label b {font-size:21px}
+  .cal-title small {font-size:12px}
+  .cal-modes {grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  :root[data-theme] #appView[data-view=timeline] .cal-toolbar .cal-stepper button {min-width:34px;min-height:36px;font-size:14px}
+  :root[data-theme] #appView[data-view=timeline] .cal-stepper [data-action=cal-today]{padding:0 5px}
+  .cal-space {gap:10px}
+  .cal-foot {padding:4px 14px;border:0}
+  .cal-foot .cal-status:empty {display:none}
+  .cal-foot:has(.cal-status:empty) {justify-content:end}
+  .cal-status {gap:3px 7px}
+  .cal-month {min-height:0;gap:1px;padding:6px}
+  .cal-month .cal-dots {display:flex}
+  :root[data-theme] #appView[data-view=timeline] .cal-month .cal-date {padding:3px 1px;align-items:center;justify-content:center;min-height:44px}
+  :root[data-theme] #appView[data-view=timeline] .cal-month .cal-date b {font-size:16px}
+  .cal-list {padding:6px}
+  .cal-list section {padding-inline:6px}
+  .cal-list .cal-row {gap:4px}
+  :root[data-theme] #appView[data-view=timeline] .cal-list .cal-open {display:flex;align-items:start}
+  .cal-empty {min-height:62px;display:flex;align-items:center;justify-content:start}
+  :root[data-details=true] .cal-empty i {width:62px;height:62px}
+  .cal-extras {padding:5px;gap:3px}
+  :root[data-theme] #appView[data-view=timeline] .cal-extras button {gap:3px;font-size:clamp(12px,calc(13px * var(--user-font-scale)),15px)}
+  :root[data-theme] #appView[data-view=timeline] .cal-extras button:nth-child(2) {flex:1.2}
+}
+@media(max-width:369px){
+  .cal-title label b {font-size:18px}
+  .cal-title label svg,.cal-extras svg {display:none}
+  .cal-toolbar {grid-template-columns:minmax(0,1fr) auto}
+  .cal-options {grid-row:2;grid-column:2;justify-self:end}
+  .cal-modes {grid-column:1/-1;margin-right:48px}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  :root[data-theme] #appView[data-view=timeline] {--cal-glass:var(--surface);--cal-frost:none;--grid-edge:var(--line-strong)}
+}
+/* The wipeable layer never receives input and never covers labels. */
+:root[data-theme] :is(#appView,#authView) .fog-film {
+  display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  z-index:0;opacity:var(--fog-level,.48);filter:saturate(var(--chroma,46%));border-radius:inherit;
+  -webkit-mask-image:linear-gradient(100deg,#0003,#0009 35%,black 78%);
+  mask-image:linear-gradient(100deg,#0003,#0009 35%,black 78%)
+}
+:root[data-theme] #appView .timeline-page .next-card>.fog-film {position:absolute;z-index:0}
+:root[data-theme] #appView .cal-land>.optical-edge {z-index:0}
+:root[data-theme] :is(.material-sample,.glaze-preview,.auth-visual)>:is(span:not(.optical-edge),strong,i,.auth-copy,.auth-visual-top){position:relative;z-index:2}
+:root[data-fog=true][data-contrast=false] #appView[data-view=timeline] {--mist-blur:calc(12px * var(--fog-level))}
+:root:not([data-fog=true]) :is(.fog-setting,.fog-film),:root[data-contrast=true] .fog-film {display:none}
+.fog-setting {margin:0 0 8px}
+:root[data-fog=true] :is(.cal-land,.auth-visual,.next-card,.material-sample,.glaze-preview) {touch-action:pan-y pinch-zoom}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .fog-film {display:none!important}
+}

@@ -6,7 +6,7 @@ const cuts = {
   ice:      {pitch:69, bevel:5.6, bend:4.8, skew:.04},
   crystal:  {pitch:53, bevel:4.2, bend:3.8, skew:.48}
 };
-const targets='.auth-visual,.next-card,.material-sample,.glaze-preview,.motivation-quote,.auth-card,.metric-card';
+const targets='.cal-land,.auth-visual,.next-card,.material-sample,.glaze-preview,.motivation-quote,.auth-card,.metric-card';
 let observer, timer, cycle=0, picture, lastSource;
 const clamp=(n,max)=>Math.max(0,Math.min(max,n));
 
@@ -136,7 +136,7 @@ function paint(host,img,mode,density,mini=false){
   canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   if(!ctx)return;
-  const illustrated=host.matches('.next-card,.auth-visual,.material-sample,.glaze-preview');
+  const illustrated=host.matches('.cal-land,.next-card,.auth-visual,.material-sample,.glaze-preview');
   const useImage=illustrated && img && img.naturalWidth;
   let source;
   if(useImage){

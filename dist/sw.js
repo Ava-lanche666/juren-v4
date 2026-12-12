@@ -3,11 +3,11 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v81';
+const CACHE = 'juren-shell-v82';
 const SHELL = [
-  './js/refraction.js?v=81.2',
+  './js/refraction.js?v=82',
   './assets/atelier.css?v=81.2',
-  './js/preferences.js?v=81.2',
+  './js/preferences.js?v=82',
   './assets/art/aurora-study.webp',
   './assets/art/aurora.webp',
   './assets/art/custom-study.webp',
@@ -38,7 +38,10 @@ const SHELL = [
   './assets/fracture-prism.svg',
   './assets/dawn.webp',
   './assets/daily.css?v=77',
-  './assets/coach-avatar.webp',
+  './assets/coach-owl.webp',
+  './assets/calendar.css?v=82',
+  './js/calendar.js?v=82',
+  './js/fog.js?v=82',
   './assets/fracture.css?v=46',
   './assets/glass.css?v=75',
   './assets/juren.css?v=69',
@@ -62,7 +65,7 @@ const SHELL = [
   './index.html',
   './js/ai.js?v=80',
   './js/coach-local.js?v=80',
-  './js/app.js?v=81.2',
+  './js/app.js?v=82',
   './js/archive-reader.js?v=66',
   './js/archive-ui.js?v=66',
   './js/archive-worker.js?v=66',

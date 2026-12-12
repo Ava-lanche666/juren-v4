@@ -1,5 +1,7 @@
-import {initGlass,syncGlass} from './refraction.js?v=81.2';
-import {prefs, initPreferences, settingsNav, showSettings, selectGroup, studyDefaults, visuals, glaze} from './preferences.js?v=81.2';
+import {initFog,syncFog} from './fog.js?v=82';
+import { calendarHTML, savedMode, modes, moveDate, slotAt } from './calendar.js?v=82';
+import {initGlass,syncGlass} from './refraction.js?v=82';
+import {prefs, initPreferences, settingsNav, showSettings, selectGroup, studyDefaults, visuals, glaze} from './preferences.js?v=82';
 import { openMoments } from './moments.js?v=79';
 import { repeatDates, weekSummary } from './week-tools.js?v=77';
 import { makeDayPlans } from './day-plan.js?v=61';
@@ -16,7 +18,7 @@ import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTM
 import * as remember from './remember.js';
 import { icon, weatherMeta, weatherIcon } from './icons.js?v=69';
 import {
-  addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
+  addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
 import * as ai from './ai.js?v=80';
@@ -141,6 +143,9 @@ const ui = {
   view: 'timeline',
   weekStart: startOfWeek(new Date()),
   selectedDay: todayISO(),
+  calendarMode: savedMode(),
+  pendingOnly: false,
+  calendarFocus: null,
   filter: 'all',
   bookSearch: '',
   wrongMode: false,
@@ -336,6 +341,7 @@ async function init() {
     try {localStorage.setItem('juren.focus.minutes',String(minutes));}catch {showToast('专注时长仅本次生效','error');}
   });
   initGlass();
+  initFog();
   bindGlobalEvents();
   const accounts = store.listAccounts();
   renderAuthMode(accounts.length ? 'login' : 'create');
@@ -462,6 +468,8 @@ async function enterApp() {
   $('#createPass2').value = '';
   ui.weekStart = startOfWeek(new Date());
   ui.selectedDay = todayISO();
+  ui.pendingOnly=false;
+  ui.calendarFocus=null;
   ui.wrongMode = false;
   ui.typing = false;
   ui.busy = false;
@@ -565,6 +573,11 @@ function renderView() {
   if (!state) return;
   const root = $('#viewRoot');
   const changedPage = root.dataset.page !== ui.view;
+  const savedScroll=$('.cal-scroll')?.scrollTop;
+  const savedAgenda=$('.cal-rows')?.scrollTop;
+  const savedList=$('.cal-list')?.scrollTop;
+  const oldDate=$('.cal-shell')?.dataset.selected;
+  $('#miniMonth').replaceChildren();
   root.dataset.page = ui.view;
   const preserveCoachScroll = ui.view === 'coach' && !!root.querySelector('.coach-page');
   const pageY = preserveCoachScroll ? window.scrollY : 0;
@@ -572,7 +585,20 @@ function renderView() {
   // 重建错题表单时先占住原高度，避免浏览器把当前页面位置夹回顶部。
   if (preserveCoachScroll) root.style.minHeight = `${root.offsetHeight}px`;
   const draft = ui.view === 'coach' && ui.wrongMode ? captureWrongForm() : null;
-  if (ui.view === 'timeline') root.innerHTML = timelineHTML();
+  if (ui.view === 'timeline') {
+    root.innerHTML=timelineHTML();
+    const shell=$('.cal-shell');
+    shell.dataset.selected=ui.selectedDay;
+    const scroll=$('.cal-scroll');
+    if(scroll){
+      const hour=$('.cal-grid').offsetHeight/24;
+      scroll.scrollTop=ui.calendarFocus!=null ? Math.max(0,(ui.calendarFocus/60-.55)*hour) : savedScroll ?? 7.45*hour;
+    }
+    if(oldDate===ui.selectedDay && $('.cal-list'))$('.cal-list').scrollTop=savedList||0;
+    if(oldDate===ui.selectedDay && $('.cal-rows'))$('.cal-rows').scrollTop=savedAgenda||0;
+    ui.calendarFocus=null;
+    updateNowLine();
+  }
   else if (ui.view === 'coach') {
     const plainDraft = preserveCoachScroll && !ui.wrongMode ? $('#chatInput')?.value : '';
     root.innerHTML = coachHTML();
@@ -599,6 +625,7 @@ function renderView() {
     }
   }
   syncGlass();
+  syncFog();
   if (changedPage) root.querySelector('.view')?.classList.add('is-entering');
   if (ui.view === 'settings') refreshAiStatus();
   updateTopbar();
@@ -638,6 +665,10 @@ function showQuestionMath(root, source) {
 
 /* ---------------- 时钟 / 天气 / 专注 / 锁定 ---------------- */
 
+function updateNowLine(){
+  const line=$('.cal-now');
+  if(line)line.style.top=currentTimeMinutes()/14.4+'%';
+}
 function startClock() {
   clearInterval(ui.clockTimer);
   let clockDate = todayISO();
@@ -654,15 +685,7 @@ function startClock() {
       if (ui.view === 'timeline' || ui.view === 'book') renderView();
       scheduleEventAlarms();
     }
-    const dot = $('.now-line');
-    if (dot) {
-      const min = currentTimeMinutes();
-      if (min >= 360 && min <= 1440) {
-        dot.style.left = `${((min - 360) / 1080) * 100}%`;
-        const label = dot.querySelector('span');
-        if (label) label.textContent = hhmm();
-      }
-    }
+    updateNowLine();
     checkDueAlarms();
     if (ui.view === 'timeline') {
       const count = $('#nextCountdown');
@@ -1024,10 +1047,12 @@ async function lockApp(auto = false) {
   chatLimit = 36;
   profileDraft={};
   ui.busy = ui.typing = false;
+  $('#miniMonth').replaceChildren();
   $('#viewRoot').replaceChildren();
   $('#authView').hidden = false;
   $('#appView').hidden = true;
   renderAuthMode('login');
+  syncGlass();syncFog();
   const last = store.lastUsername();
   if (last) $('#loginUser').value = last;
   setTimeout(() => $('#loginPass')?.focus(), 200);
@@ -1044,7 +1069,7 @@ function registerSW() {
 
 function bindReflections() {
   const quiet=matchMedia('(prefers-reduced-motion:reduce), (prefers-reduced-transparency:reduce), (prefers-contrast:more)');
-  const selector='button:not(.bottom-item),.photo-picker,.bottom-nav,.topbar,.study-launcher,.today-panel,.nav-item,.coach-welcome button,.auth-card,#sheet[open]';
+  const selector='button:not(.bottom-item,.cal-block),.cal-toolbar,.cal-detail,.cal-paper,.photo-picker,.bottom-nav,.topbar,.study-launcher,.today-panel,.nav-item,.coach-welcome button,.auth-card,#sheet[open]';
   let frame=0, surface, x=0;
   function reflect(event) {
     if(quiet.matches || !prefs.motion || !event.isPrimary)return;
@@ -1101,6 +1126,21 @@ function bindGlobalEvents() {
     if(nav.dataset.prefTarget)selectGroup(nav.dataset.prefTarget);
   });
   $('#viewRoot').addEventListener('click', handleViewClick);
+  $('#miniMonth').addEventListener('click',handleViewClick);
+  $('#viewRoot').addEventListener('pointermove',event=>{
+    if(ui.view!=='timeline'||event.pointerType==='touch')return;
+    const column=event.target.closest('.cal-column');
+    if(!column)return;
+    const ghost=column.querySelector('.cal-hover');
+    const rect=column.getBoundingClientRect();
+    const time=slotAt(event.clientY-rect.top,rect.height);
+    ghost.style.top=Math.min(time,1408)/14.4+'%';
+    ghost.textContent='+ '+hhmmOf(time);
+  },{passive:true});
+  $('#viewRoot').addEventListener('click',event=>{
+    if(event.target.id==='calJump')try{event.target.showPicker?.();}catch{}
+  });
+  bindCalendarSwipe();
   $('#viewRoot').addEventListener('keydown', handleViewKeydown);
   $('#viewRoot').addEventListener('input', handleViewInput);
   $('#viewRoot').addEventListener('change', handleViewChange);
@@ -1191,17 +1231,6 @@ function loadOfDay(iso) {
   };
 }
 
-function toneColor(tone) {
-  return {
-    sun: '#c08a2e',
-    cloud: '#a8a18a',
-    rain: '#8a8f80',
-    storm: '#8f7f74',
-    snow: '#c2b8a4',
-    fog: '#b7ab95',
-  }[tone] || '#b28433';
-}
-
 function timelineHTML() {
   const start = ui.weekStart;
   const days = [...Array(7)].map((_, i) => addDays(start, i));
@@ -1209,13 +1238,13 @@ function timelineHTML() {
   const endISO = toISODate(days[6]);
   const weekEvents = state.events.filter((e) => e.date >= startISO && e.date <= endISO);
   const plans = weekEvents.length > 1 ? makeDayPlans(state.events, { start, studyWindow:state.profile.studyWindow }) : [];
-  const deadlines = weekEvents.filter((e) => e.category === 'deadline').length;
-  const conflicts = findConflicts(weekEvents.filter(event => !event.done));
-  const isCurrentWeek = toISODate(startOfWeek(new Date())) === startISO;
-  const selectedDate = days.some(d => toISODate(d) === ui.selectedDay) ? ui.selectedDay : (isCurrentWeek ? todayISO() : startISO);
-  const todayLoad = loadOfDay(todayISO());
-  const todayWeather = weatherFor(state.weather, todayISO());
-  const twMeta = weatherMeta(todayWeather.code);
+  if(ui.selectedDay<startISO||ui.selectedDay>endISO)ui.selectedDay=startISO;
+  const calendar=calendarHTML({
+    events:state.events,selected:ui.selectedDay,today:todayISO(),start,mode:ui.calendarMode,
+    pending:ui.pendingOnly,weekNo:isoWeek(start),deadlines:state.modules.deadline,
+    weather:iso=>state.modules.weather && state.weather?.source==='open-meteo'?state.weather.days?.[iso]:null
+  });
+  $('#miniMonth').innerHTML=calendar.mini;
   const next = getNextEvent();
   const nextRel = next ? relativeDay(next.date) : '';
 
@@ -1227,11 +1256,6 @@ function timelineHTML() {
     r.at && toISODate(new Date(r.at)) === today)).length;
   const percent = tasks.length ? Math.round(complete*100/tasks.length) : 0;
   const focusToday = (state.focusSessions||[]).filter(s=>s.date===today).reduce((n,s)=>n+Number(s.minutes),0);
-  const headline = isCurrentWeek ? `第 ${isoWeek(start)} 周` : `${fmtShort(startISO)} — ${fmtShort(endISO)}`;
-  const summary = weekEvents.length
-    ? `${weekEvents.length} 个日程 · ${deadlines} 个截止 · ${conflicts.length ? `${conflicts.length} 处时间冲突` : '没有冲突'}`
-    : isCurrentWeek ? '本周暂无安排' : '这一周暂无安排';
-
   const nextCard = next ? `
     <article class="next-card">
       <span class="fracture-skin" aria-hidden="true"></span>
@@ -1261,18 +1285,22 @@ function timelineHTML() {
 
   return `
     <section class="view timeline-page">
-      <div class="timeline-head">
-        <div>
-          <h2>${headline}</h2>
-          <p>${summary}</p>
-        </div>
-        <div class="timeline-actions">
-          <button class="btn btn--primary" data-action="add-event" type="button">${icon('plus', 16)} 新日程</button>
-          <button class="btn btn--soft" data-action="open-import" type="button">${icon('scan', 16)} 识别通知</button>
-          <button class="btn btn--soft" data-action="go-coach-photo" type="button">${icon('scan', 16)} 拍照录错题</button>
-        </div>
+      ${calendar.markup}
+      <div class="cal-extras">
+        <button type="button" data-action="open-import">${icon('scan',17)} 识别通知</button>
+        <button type="button" data-action="go-coach-photo">${icon('book',17)} 拍照录错题</button>
+        <button type="button" data-action="cal-overview">${icon('target',17)} 今日计划</button>
       </div>
-
+      <section class="study-launcher" aria-labelledby="studyLauncherTitle">
+        <h3 id="studyLauncherTitle">学习工具</h3>
+        <div class="study-launcher-buttons">
+          <button class="btn btn--soft" type="button" data-action="moments">${icon('spark',17)} 拾光</button>
+          <button class="btn btn--soft" type="button" data-action="daily-focus">${icon('timer',16)} 专注舱</button>
+          <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
+          <button class="btn btn--soft" type="button" data-action="study-converter" aria-controls="documentTool">${icon('upload', 16)} 文档转换</button>
+        </div>
+      </section>
+      ${focusStripHTML()}
       <div class="hero-grid">
         ${nextCard}
 
@@ -1293,17 +1321,6 @@ function timelineHTML() {
           </button>
         </section>
       </div>
-      ${focusStripHTML()}
-      <section class="study-launcher" aria-labelledby="studyLauncherTitle">
-        <h3 id="studyLauncherTitle">学习工具</h3>
-        <div class="study-launcher-buttons">
-          <button class="btn btn--soft" type="button" data-action="moments">${icon('spark',17)} 拾光</button>
-          <button class="btn btn--soft" type="button" data-action="daily-focus">${icon('timer',16)} 专注舱</button>
-          <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
-          <button class="btn btn--soft" type="button" data-action="study-converter" aria-controls="documentTool">${icon('upload', 16)} 文档转换</button>
-        </div>
-      </section>
-
       ${plans.length ? `<details class="day-plan-card">
         <summary>每日时间安排建议</summary>
         <p>根据本周固定日程、近期截止和常用学习时段自动更新。</p>
@@ -1313,162 +1330,66 @@ function timelineHTML() {
           ${day.focus ? `<p><b>${day.focus.start}–${day.focus.end}</b> ${esc(day.focus.label)}</p>` : `<p>${day.past ? '当天已过' : '学习时段内无合适空档'}</p>`}
         </article>`).join('')}</div>
       </details>` : ''}
-      <div class="mobile-glance" aria-label="今日概览">
-        <div class="glance-item">
-          <span>今日负荷</span>
-          <b>${todayLoad.pct}%</b>
-          <small>${todayLoad.hours}h · ${todayLoad.count} 件</small>
-        </div>
-        <div class="glance-item">
-          <span>天气</span>
-          ${weatherIcon(todayWeather.code, 18)}
-          <b>${todayWeather.max}°</b>
-          <small>${twMeta.label}${todayWeather.precip >= 30 ? ` · 降水 ${todayWeather.precip}%` : ''}</small>
-        </div>
-      </div>
-
-      <div class="timeline-toolbar">
-        <div class="week-nav">
-          <button class="btn btn--ghost btn--icon week-btn" data-action="week-prev" type="button" aria-label="上一周">${icon('chevronLeft', 16)}</button>
-          <span class="week-label"><b>${fmtShort(startISO)}</b> — ${fmtShort(endISO)}</span>
-          <button class="btn btn--ghost btn--icon week-btn" data-action="week-next" type="button" aria-label="下一周">${icon('chevronRight', 16)}</button>
-          <button class="btn btn--ghost btn--sm week-today" data-action="week-today" type="button">本周</button>
-        </div>
-        <button class="btn btn--soft week-report" type="button" data-action="week-report">${icon('calendar',16)} 每周回顾</button>
-        <div class="layer-chips">
-          <span class="layer-label">并行层</span>
-          <button class="chip-toggle" data-action="toggle-layer" data-layer="weather" aria-pressed="${state.modules.weather}" type="button">天气</button>
-          <button class="chip-toggle" data-action="toggle-layer" data-layer="deadline" aria-pressed="${state.modules.deadline}" type="button">截止日</button>
-          <button class="chip-toggle" data-action="toggle-layer" data-layer="focus" aria-pressed="${state.modules.focus}" type="button">专注舱</button>
-        </div>
-      </div>
-
-      <div class="week-strip" role="group" aria-label="选择本周日期">
-        ${days.map((day) => {
-          const iso = toISODate(day);
-          const count = weekEvents.filter((event) => event.date === iso).length;
-          const selected = selectedDate === iso;
-          return `<button class="week-day ${isToday(iso) ? 'is-today' : ''} ${selected ? 'is-selected' : ''}" data-action="jump-day" data-date="${iso}" type="button" aria-pressed="${selected}" ${isToday(iso) ? 'aria-current="date"' : ''} aria-label="${weekdayCN(day)} ${day.getMonth() + 1}月${day.getDate()}日，${count ? `${count}项日程` : '暂无日程'}">
-            <span class="week-day-name">${weekdayCN(day)}</span><b>${day.getDate()}</b><span class="week-day-count">${count ? `${count} 件` : '留白'}</span>
-          </button>`;
-        }).join('')}
-      </div>
-
-      <div class="timeline-board ${state.modules.weather ? '' : 'layer-weather-off'} ${state.modules.deadline ? '' : 'layer-deadline-off'}">
-        <div class="tl-scroll">
-          <div class="tl-inner">
-            ${timelineAxisHTML(start)}
-            ${days.map((d, i) => timelineLaneHTML(d, i, conflicts, selectedDate)).join('')}
-          </div>
-        </div>
-        <div class="timeline-foot">
-          <div class="legend">
-            ${Object.entries(CATEGORY_NAMES).map(([key, name]) => `<span><i style="--c:${CATEGORY_TONE[key]}"></i>${name}</span>`).join('')}
-          </div>
-          <span class="timeline-hint">${icon('plus', 11)} 单击空白新建 · 点日程查看 · 左右滚动</span>
-        </div>
-      </div>
-      ${timelineAgendaHTML(days, weekEvents)}
       ${motivationQuoteHTML()}
     </section>`;
 }
 
-function timelineAgendaHTML(days, weekEvents) {
-  return `<div class="week-agenda" aria-label="周一到周日日程">
-    ${days.map((day) => {
-      const iso = toISODate(day);
-      const events = weekEvents.filter((event) => event.date === iso).sort((a, b) => a.start.localeCompare(b.start));
-      const weather = weatherFor(state.weather, iso);
-      const weekend = day.getDay() === 0 || day.getDay() === 6;
-      return `<section class="agenda-day ${isToday(iso) ? 'is-today' : ''} ${weekend ? 'is-weekend' : ''}" data-date="${iso}">
-        <div class="agenda-day-head">
-          <div class="agenda-date"><span>${weekdayCN(day)}</span><b>${day.getDate()}</b><small>${day.getMonth() + 1}月</small></div>
-          <div class="agenda-day-summary"><strong>${isToday(iso) ? '今天' : events.length ? `${events.length} 项安排` : '留给自己'}</strong><span>${state.modules.weather ? `${weatherIcon(weather.code, 15)} ${weather.max}°` : '日程概览'}</span></div>
-          <button class="agenda-add" data-action="add-event-day" data-date="${iso}" type="button" aria-label="在${weekdayCN(day)}添加日程">${icon('plus', 17)}</button>
-        </div>
-        <div class="agenda-events">
-          ${events.length ? events.map((event) => `<button class="agenda-event ${event.done ? 'is-done' : ''}" data-action="open-event" data-id="${esc(event.id)}" type="button" style="--event-color:${CATEGORY_TONE[event.category] || CATEGORY_TONE.personal}">
-            <span class="agenda-time">${esc(event.start)}</span><span class="agenda-event-info"><b>${event.done ? '✓ ' : ''}${esc(event.title)}</b><small>${esc(CATEGORY_NAMES[event.category] || '日程')}${event.location ? ` · ${esc(event.location)}` : ''}</small></span>${event.importance === 'critical' ? '<span class="agenda-important">重点</span>' : ''}
-          </button>`).join('') : '<p class="agenda-empty">这一天还没有安排，可以留白，也可以添加一件重要的事。</p>'}
-        </div>
-      </section>`;
-    }).join('')}
-  </div>`;
-}
-
-function timelineAxisHTML(start) {
-  const labels = [];
-  for (let h = 6; h <= 24; h += 3) {
-    labels.push(`<span class="tl-hour" style="left:${((h - 6) / 18) * 100}%">${String(h).padStart(2, '0')}:00</span>`);
+function selectCalendarDate(iso,trigger,reveal=false){
+  if(!/^\d{4}-\d\d-\d\d$/.test(iso)||iso<'1000-01-01'||iso>'9998-12-31'||!Number.isFinite(+parseLocal(iso)))return;
+  const mini=trigger?.closest('#miniMonth');
+  const list=trigger?.closest('.cal-list');
+  const step=trigger?.dataset.amount;
+  const same=iso===ui.selectedDay;
+  ui.selectedDay=iso;
+  ui.weekStart=startOfWeek(parseLocal(iso));
+  if(reveal){
+    const first=state.events.filter(e=>e.date===iso&&(!ui.pendingOnly||!e.done)).sort((a,b)=>minutesOf(a.start)-minutesOf(b.start))[0];
+    if(first)ui.calendarFocus=minutesOf(first.start);
   }
-  return `<div class="tl-axis"><div class="tl-gutter">${start.getMonth() + 1} 月 / 时</div><div class="tl-hours">${labels.join('')}</div></div>`;
+  renderView();
+  const container=mini?'#miniMonth':'.cal-shell';
+  const target=step?`${container} [data-amount="${step}"]`:trigger?.dataset.action==='cal-today'?'.cal-stepper [data-action=cal-today]':`${container} [data-action=cal-date][aria-pressed=true]`;
+  $(target)?.focus({preventScroll:true});
+  if((list&&!same)||trigger?.dataset.action==='cal-today') $('.cal-list .chosen')?.scrollIntoView({block:'nearest'});
+  if(mini) $('.cal-shell')?.scrollIntoView({block:'start'});
 }
-
-function timelineLaneHTML(day, index, conflicts, selectedDate) {
-  const iso = toISODate(day);
-  const dayEvents = state.events.filter((e) => e.date === iso);
-  const { events, columns } = layoutDay(dayEvents);
-  const laneH = Math.max(66, 18 + columns * 30 + 24);
-  const w = weatherFor(state.weather, iso);
-  const meta = weatherMeta(w.code);
-  const conflictIds = new Set();
-  conflicts.forEach(({ a, b }) => { conflictIds.add(a.id); conflictIds.add(b.id); });
-  const today = isToday(iso);
-  const weekend = day.getDay() === 0 || day.getDay() === 6;
-  const precip = w.precip >= 30 ? `<span class="precip">降水 ${w.precip}%</span>` : '';
-
-  const eventsHTML = events.map((ev) => {
-    const rawStart = minutesOf(ev.start);
-    const rawEnd = Math.max(rawStart + 15, minutesOf(ev.end));
-    const startMin = Math.max(360, Math.min(1439, rawStart));
-    const endMin = Math.max(startMin + 15, Math.min(1440, rawEnd));
-    const left = ((startMin - 360) / 1080) * 100;
-    const width = Math.max(1.2, ((endMin - startMin) / 1080) * 100);
-    const isConflict = conflictIds.has(ev.id);
-    const isShort = (endMin - startMin) < 45 || width < 3.8;
-    const isCompact = width < 9.5;
-    const isLate = startMin >= 23 * 60;
-    const posStyle = isLate
-      ? `right:2px;left:auto;width:62px;--col:${ev._col}`
-      : `--left:${left}%;--width:${width}%;--col:${ev._col}`;
-    const importance = ev.importance || 'normal';
-    return `<button class="tl-event tl-event--${esc(ev.category)} imp-${esc(importance)} ${isConflict ? 'is-conflict' : ''} ${ev.done ? 'is-done' : ''} ${isShort ? 'is-short' : ''} ${isCompact ? 'is-compact' : ''} ${isLate ? 'is-late' : ''}"
-      style="${posStyle};--event-tone:${CATEGORY_TONE[ev.category] || CATEGORY_TONE.personal}"
-      data-action="open-event" data-id="${esc(ev.id)}"
-      title="${esc(`${ev.start}–${ev.end} ${ev.title}${ev.location ? ` @ ${ev.location}` : ''}${importance !== 'normal' ? ` · ${IMPORTANCE[importance]?.label}` : ''}`)}"
-      aria-label="${esc(`${ev.title}，${ev.start} 到 ${ev.end}${ev.location ? `，地点 ${ev.location}` : ''}`)}">
-      <span class="ev-time">${esc(ev.start)}</span>
-      <span class="ev-title">${ev.done ? '✓ ' : ''}${esc(ev.title)}</span>
-      ${importance !== 'normal' ? `<span class="ev-star" title="${IMPORTANCE[importance]?.label || '重要'}日程">${importance === 'critical' ? '!!' : '★'}</span>` : ''}
-      ${isConflict ? '<span class="conflict-mark" title="与另一项日程重叠">!</span>' : ''}
-    </button>`;
-  }).join('');
-
-  const now = new Date();
-  const showNow = today && currentTimeMinutes() >= 360 && currentTimeMinutes() <= 1440;
-  const nowPct = ((currentTimeMinutes() - 360) / 1080) * 100;
-  const nowHTML = showNow
-    ? `<div class="now-line ${nowPct > 78 ? 'is-right' : ''}" style="left:${nowPct}%"><span>${hhmm(now)}</span></div>`
-    : '';
-
-  return `
-    <div class="tl-lane ${iso === selectedDate ? 'is-selected' : ''} ${today ? 'is-today' : ''} ${weekend ? 'is-weekend' : ''}" style="--i:${index};--lane-h:${laneH}px" data-date="${iso}">
-      <div class="lane-gutter">
-        <div class="lane-date"><span class="dow">${weekdayCN(day)}</span><span class="num">${String(day.getDate()).padStart(2, '0')}</span>${today ? '<span class="lane-today">今天</span>' : ''}</div>
-        <span class="lane-weather">${weatherIcon(w.code, 14)} ${w.max}°</span>
-        <div class="lane-meta">
-          <span class="mini-dot"></span>${dayEvents.length ? `${dayEvents.length} 件` : '留白'}
-          ${conflictIds.size && dayEvents.some((e) => conflictIds.has(e.id)) ? '<span class="conflict"> · 有冲突</span>' : ''}
-          ${precip}
-        </div>
-      </div>
-      <div class="lane-rail" data-date="${iso}" title="单击空白处，在这个时间新建日程">
-        <i class="weather-ribbon" style="--ribbon:${toneColor(meta.tone)}"></i>
-        ${eventsHTML}
-        ${!events.length ? '<span class="empty-lane">留白，也是一种安排。</span>' : ''}
-        ${nowHTML}
-      </div>
-    </div>`;
+function calendarOptions(){
+  const toggle=(key,label,on)=>`<button type="button" data-action="${key==='pending'?'cal-pending':'toggle-layer'}" data-layer="${key}" aria-pressed="${!!on}">${label}<span>${on?'已开启':'已关闭'}</span></button>`;
+  openSheet({title:'日历显示',body:`<div class="cal-switches">
+    ${toggle('pending','仅看待办',ui.pendingOnly)}
+    <label class="pref-row"><span><b>玻璃起雾</b><small>${prefs.contrast?'增强可读性开启时暂停起雾':'在插图上划过可擦去水雾'}</small></span><input type="checkbox" role="switch" data-tune="fog" ${prefs.fog?'checked':''}></label>
+    ${toggle('weather','日期栏天气',state.modules.weather)}
+    ${toggle('deadline','突出截止日',state.modules.deadline)}
+    ${toggle('focus','显示专注舱',state.modules.focus)}
+    <p class="sheet-note">仅看待办在本次登录期间生效。天气只显示有实际预报的日期。</p>
+    <button class="btn btn--primary" data-action="close-sheet" type="button">完成</button></div>`});
+}
+function showCalendarConflicts(){
+  const start=toISODate(ui.weekStart),end=toISODate(addDays(ui.weekStart,6));
+  const items=state.events.filter(e=>!e.done&&(ui.calendarMode==='month'?e.date.slice(0,7)===ui.selectedDay.slice(0,7):e.date>=start&&e.date<=end));
+  const pairs=findConflicts(items);
+  openSheet({title:'时间冲突',body:`<div class="cal-switches">${pairs.map(({date,a,b})=>`<b>${fmtDate(date,true)}</b>${[a,b].map(e=>`<button data-action="open-event" data-id="${esc(e.id)}" type="button">${esc(e.start)} – ${esc(e.end)}　${esc(e.title)} ${icon('edit',16)}</button>`).join('')}`).join('')}</div>`});
+}
+function bindCalendarSwipe(){
+  const root=$('#viewRoot');
+  let first,suppress=0;
+  root.addEventListener('touchstart',event=>{
+    first=event.touches.length===1 && event.target.closest('.cal-week-head,.cal-month,.cal-list')?event.touches[0]:null;
+  },{passive:true});
+  root.addEventListener('touchcancel',()=>{first=null;});
+  root.addEventListener('touchend',event=>{
+    if(!first||ui.view!=='timeline')return;
+    const dx=event.changedTouches[0].clientX-first.clientX,dy=event.changedTouches[0].clientY-first.clientY;
+    first=null;
+    if(Math.abs(dx)<56||Math.abs(dx)<Math.abs(dy)*1.65)return;
+    suppress=Date.now()+300;
+    selectCalendarDate(moveDate(ui.selectedDay,dx<0?1:-1,ui.calendarMode));
+  },{passive:true});
+  root.addEventListener('click',event=>{
+    if(event.detail&&Date.now()<suppress&&event.target.closest('.cal-space')){
+      event.preventDefault();event.stopImmediatePropagation();
+    }
+  },true);
 }
 
 /* =========================================================
@@ -2220,7 +2141,7 @@ function settingsHTML() {
           <h2>外观与偏好</h2>
           <p>切换分类或搜索关键词，调整你的学习空间。</p>
         </div>
-        <span class="pill pill--quiet">聚仁 · v81</span>
+        <span class="pill pill--quiet">聚仁 · v82</span>
       </div>
 
       ${settingsNav()}
@@ -2571,17 +2492,6 @@ function openEventSheet(existing = null, defaults = {}) {
   setTimeout(() => $('#evTitle')?.focus(), 80);
 }
 
-function openEventAt(rail, event) {
-  const rect = rail.getBoundingClientRect();
-  const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-  let minutes = 360 + ratio * 1080;
-  minutes = Math.round(minutes / 30) * 30;
-  minutes = Math.max(360, Math.min(1410, minutes));
-  const start = hhmmOf(minutes);
-  const end = hhmmOf(Math.min(1439, minutes + prefs.duration));
-  openEventSheet(null, { date: rail.dataset.date, start, end });
-}
-
 function eventDates() {
   return repeatDates($('#evDate').value, $('#evRepeat')?.value || 'once', Number($('#evCount')?.value));
 }
@@ -2650,6 +2560,8 @@ function saveEventForm(form) {
   if (!payload.done && payload.alarm > 0) requestNotificationPermission();
   ui.weekStart = startOfWeek(parseLocal(payload.date, start));
   ui.selectedDay = payload.date;
+  ui.calendarFocus=minutesOf(start);
+  if(payload.done)ui.pendingOnly=false;
   scheduleEventAlarms();
   closeSheet();
   renderShell();
@@ -2818,6 +2730,7 @@ function doImport() {
   }
   if (!addedDates.length) { showToast('这些日程已存在，无需重复导入'); return; }
   ui.selectedDay = addedDates.sort()[0];
+  ui.calendarFocus=minutesOf(state.events.find(e=>e.date===ui.selectedDay)?.start);
   ui.weekStart = startOfWeek(parseLocal(ui.selectedDay));
   ui.pendingImports = [];
   store.flush().catch(() => showToast('导入未保存，请检查本机剩余空间', 'error'));
@@ -3280,41 +3193,56 @@ async function handleAction(action, ds = {}, el = null) {
     case 'open-import':
       openImportSheet();
       break;
-    case 'week-prev':
-      ui.weekStart = addDays(ui.weekStart, -7);
-      ui.selectedDay = toISODate(ui.weekStart);
-      renderView();
+    case 'cal-step':
+      selectCalendarDate(moveDate(ui.selectedDay,Number(ds.amount),ds.unit),el);
       break;
-    case 'week-next':
-      ui.weekStart = addDays(ui.weekStart, 7);
-      ui.selectedDay = toISODate(ui.weekStart);
-      renderView();
+    case 'cal-date':
+      selectCalendarDate(ds.date,el,true);
       break;
-    case 'week-today':
-      ui.weekStart = startOfWeek(new Date());
-      ui.selectedDay = todayISO();
-      renderView();
+    case 'cal-today':
+      ui.calendarFocus=currentTimeMinutes();
+      selectCalendarDate(todayISO(),el);
       break;
-    case 'jump-day': {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(ds.date || '')) break;
-      ui.selectedDay = ds.date;
-      $$('.week-day').forEach((button) => {
-        const selected = button.dataset.date === ds.date;
-        button.classList.toggle('is-selected', selected);
-        button.setAttribute('aria-pressed', String(selected));
-      });
-      $$('.tl-lane').forEach(row => row.classList.toggle('is-selected', row.dataset.date === ds.date));
-      const mobile = window.matchMedia('(max-width: 760px)').matches;
-      const lane = $(`${mobile ? '.agenda-day' : '.tl-lane'}[data-date="${ds.date}"]`);
-      lane?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center', inline: 'nearest' });
+    case 'cal-mode':
+      if(!modes.includes(ds.mode))return;
+      ui.calendarMode=ds.mode;
+      try{localStorage.setItem('juren.calendar.mode',ds.mode);}catch{}
+      renderView();
+      $('.cal-modes [aria-pressed=true]')?.focus({preventScroll:true});
+      break;
+    case 'cal-options':
+      calendarOptions();
+      break;
+    case 'cal-pending':
+      ui.pendingOnly=!ui.pendingOnly;
+      renderView();
+      if($('#sheet').open)calendarOptions();
+      break;
+    case 'cal-conflicts':
+      showCalendarConflicts();
+      break;
+    case 'cal-done': {
+      const ev=state.events.find(e=>e.id===ds.id);
+      if(!ev)return;
+      ev.done=!ev.done;
+      store.touch();
+      store.flush().catch(()=>showToast('日程状态未保存，请检查本机空间','error'));
+      scheduleEventAlarms();
+      renderShell();
+      renderView();
+      showToast(ev.done?'已完成该日程':'已恢复为待办');
       break;
     }
+    case 'cal-overview':
+      $('.hero-grid')?.scrollIntoView({block:'center'});
+      break;
     case 'add-event-day':
       if (/^\d{4}-\d{2}-\d{2}$/.test(ds.date || '')) openEventSheet(null, { date: ds.date });
       break;
     case 'toggle-layer': {
       const layer = ds.layer;
       if (layer === 'focus') {
+        if(state.modules.focus && (ui.focus.running||ui.focus.remaining<ui.focus.total) && !confirm('关闭专注舱会结束本次计时，确定关闭吗？'))return;
         state.modules.focus = !state.modules.focus;
         if (!state.modules.focus) resetFocus();
       } else {
@@ -3323,7 +3251,7 @@ async function handleAction(action, ds = {}, el = null) {
       store.persistSoon(0);
       renderView();
       renderShell();
-      if (ui.view === 'settings') renderView();
+      if ($('#sheet').open)calendarOptions();
       break;
     }
     case 'focus-toggle':
@@ -3653,9 +3581,10 @@ function handleViewClick(event) {
     });
     return;
   }
-  const rail = event.target.closest('.lane-rail');
-  if (rail && ui.view === 'timeline') {
-    openEventAt(rail, event);
+  const column=event.target.closest('.cal-column');
+  if(column && ui.view==='timeline'){
+    const rect=column.getBoundingClientRect();
+    openEventSheet(null,{date:column.dataset.date,start:hhmmOf(slotAt(event.clientY-rect.top,rect.height))});
   }
 }
 
@@ -3733,6 +3662,11 @@ function handleQuestionCropPointerUp(event) {
 
 async function handleViewChange(event) {
   const target = event.target;
+  if(target.id==='calJump'){
+    if(target.value && target.validity.valid)selectCalendarDate(target.value,target,true);
+    else target.value=ui.selectedDay;
+    return;
+  }
   if (target.id === 'questionCamera' || target.id === 'questionGallery') {
     const file = target.files?.[0];
     if (!file) return;

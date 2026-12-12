@@ -1,11 +1,11 @@
 const storageKey='juren.appearance.v1';
-export const defaults={transparency:45,blur:22,art:16,saturation:46,grain:100,refraction:72,details:true,motion:true,contrast:false,compact:false,enter:true,duration:60,alarm:0,clock:25};
+export const defaults={transparency:45,blur:22,art:16,saturation:46,grain:100,refraction:72,fog:false,fogLevel:48,details:true,motion:true,contrast:false,compact:false,enter:true,duration:60,alarm:0,clock:25};
 export function sanitize(data={}) {
   const result={...defaults};
   for(const [key,value] of Object.entries(defaults)){
     if(typeof value==='boolean' && typeof data?.[key]==='boolean')result[key]=data[key];
   }
-  for(const [key,min,max] of [['transparency',15,70],['blur',6,36],['art',0,42],['saturation',0,100],['grain',65,155],['refraction',10,100],['clock',1,180]]){
+  for(const [key,min,max] of [['transparency',15,70],['blur',6,36],['fogLevel',15,85],['art',0,42],['saturation',0,100],['grain',65,155],['refraction',10,100],['clock',1,180]]){
     if(Number.isFinite(data?.[key]))result[key]=Math.max(min,Math.min(max,Math.round(data[key])));
   }
   if([15,25,30,45,50,60,90,120].includes(data?.duration))result.duration=data.duration;
@@ -30,11 +30,13 @@ export function settingsNav(){
   </div>`;
 }
 export function visuals(){
-  return `<section class="settings-card settings-card--full" data-part="look" data-keywords="通透 透明 磨砂 特效 玻璃 预设 动画 按钮 色彩 饱和 高光 插图 插画 背景 模糊 还原 恢复 重置">
+  return `<section class="settings-card settings-card--full" data-part="look" data-keywords="通透 透明 磨砂 雾气 水滴 起雾 擦玻璃 特效 玻璃 预设 动画 按钮 色彩 饱和 高光 插图 插画 背景 模糊 还原 恢复 重置">
     <h3>玻璃与插画</h3><p>在本机即时生效。系统开启减弱透明度或增强对比度时，以系统偏好为准。</p>
     <div class="material-sample" aria-hidden="true"><span>聚仁 · 今日</span><i>学习空间</i></div>
     <div class="preset-bar"><button type="button" data-style="clear">清透</button><button type="button" data-style="silk">柔雾</button><button type="button" data-style="read">专注阅读</button></div>
     <div class="tune-grid">${range('transparency','玻璃透明度',15,70,'%')}${range('blur','背景模糊',6,36,' px')}${range('art','环境插图浓度',0,42,'%')}${range('saturation','插图饱和度',0,100,'%')}</div>
+    ${toggle('fog','玻璃起雾','划过插图擦开水雾，停下 3 秒后重新凝结。增强可读性时暂停。')}
+    <div class="fog-setting">${range('fogLevel','雾气浓度',15,85,'%')}</div>
     ${toggle('details','主题小插图','在教练、错题本和弹窗中显示主题物件')}
     ${toggle('motion','动态高光','跟随触点移动，关闭后保留静态玻璃')}
     ${toggle('contrast','增强可读性','加深文字和背景的对比，降低透光度')}
@@ -66,7 +68,12 @@ function apply(){
   root.style.setProperty('--chroma',prefs.saturation+'%');
   root.style.setProperty('--depth',prefs.refraction/100);
   if(root.dataset.grain!==String(prefs.grain))root.dataset.grain=String(prefs.grain);
-  for(const k of ['motion','contrast','details','compact'])root.dataset[k]=String(prefs[k]);
+  root.style.setProperty('--fog-level',prefs.fogLevel/100);
+  const refreshFog=root.dataset.fog!==String(prefs.fog)||root.dataset.contrast!==String(prefs.contrast);
+  for(const k of ['motion','contrast','details','compact','fog']){
+    if(root.dataset[k]!==String(prefs[k]))root.dataset[k]=String(prefs[k]);
+  }
+  if(refreshFog)document.dispatchEvent(new Event('juren:fog-change'));
   for(const el of document.querySelectorAll('[data-tune]')){
     const k=el.dataset.tune;
     if(k==='clock')continue;
@@ -129,7 +136,7 @@ export function initPreferences(toast,setClock){
       return;
     }
     if(btn.dataset.style){
-      const values=presets[btn.dataset.style] || Object.fromEntries(['transparency','blur','art','saturation','motion','details','compact','contrast'].map(k=>[k,defaults[k]]));
+      const values=presets[btn.dataset.style] || Object.fromEntries(['transparency','blur','art','saturation','fog','fogLevel','motion','details','compact','contrast'].map(k=>[k,defaults[k]]));
       Object.assign(prefs,values);save();
     }
   });
