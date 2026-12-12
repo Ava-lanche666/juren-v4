@@ -1,16 +1,34 @@
+// Reuse one idle engine across nearby calculations. Parallel requests stay isolated.
+let idle, eviction;
+export function releaseMath(){
+  clearTimeout(eviction);
+  idle?.terminate();
+  idle=null;
+}
 export function localMath(request) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./math-worker.js?v=69',import.meta.url), {type:'module'});
-    const finish = (error, value) => {
+    const worker = idle || new Worker(new URL('./math-worker.js?v=69',import.meta.url), {type:'module'});
+    idle=null;
+    clearTimeout(eviction);
+    let settled=false;
+    const finish = (error,value) => {
+      if(settled)return;
+      settled=true;
       clearTimeout(timer);
-      worker.terminate();
-      if (error) reject(Error(error));
+      worker.onmessage=null;
+      worker.onerror=null;
+      if(error || idle)worker.terminate();
+      else {
+        idle=worker;
+        eviction=setTimeout(releaseMath,45000);
+      }
+      if(error)reject(Error(error));
       else resolve(value);
     };
-    const timer = setTimeout(() => finish('本机推演超过时间上限，请缩小算式范围。'), 9000);
-    worker.onerror = () => finish('本机计算引擎加载失败。');
-    worker.onmessage = ({data}) => finish(data.error, data.result);
-    worker.postMessage(request);
+    const timer=setTimeout(()=>finish('本机推演超过时间上限，请缩小算式范围。'),9000);
+    worker.onerror=()=>finish('本机计算引擎加载失败。');
+    worker.onmessage=({data})=>finish(data.error,data.result);
+    try { worker.postMessage(request); } catch(error){ finish(error.message); }
   });
 }
 

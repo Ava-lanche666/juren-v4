@@ -1,0 +1,219 @@
+/* 聚仁 · 光屿。导航透光，内容面板维持对比度。 */
+:root[data-theme] {
+  --prism-tint:var(--ui-accent,var(--gold));
+  --prism-fog:color-mix(in srgb,var(--surface) 64%,transparent);
+  --prism-card:color-mix(in srgb,var(--surface) 85%,transparent);
+  --prism-edge:#ffffffa6; --prism-light:#ffffffeb; --prism-sheen:#ffffff75;
+  --prism-shadow:0 14px 34px -18px #25354b38,0 3px 8px -5px #14223816;
+  --prism-rim:inset 0 1px 1px var(--prism-light),inset 1px 0 1px var(--prism-sheen),inset -1px -1px 2px var(--prism-edge);
+  --prism-blur:blur(24px) saturate(154%);
+  --prism-gloss:radial-gradient(ellipse 150px 75px at var(--gleam,18%) 0%,var(--prism-sheen),transparent),
+    linear-gradient(142deg,var(--prism-sheen),transparent 34% 74%,var(--prism-sheen));
+}
+:root:is([data-theme=night],[data-theme=graphite],[data-wall-tone=dark][data-theme=custom]){
+  --prism-edge:#e2efff28; --prism-light:#ffffff40; --prism-sheen:#eff6ff10;
+  --prism-shadow:0 14px 32px -13px #030a1e5c,0 4px 10px -6px #04091550;
+  --prism-fog:color-mix(in srgb,var(--surface) 78%,transparent);
+}
+:root[data-theme]:not([data-theme=custom],[data-theme=plum],[data-theme=revolution]) body {
+  background:radial-gradient(ellipse at 85% 0%,rgba(var(--glass-accent),.19),transparent 60%),
+    linear-gradient(170deg,color-mix(in srgb,var(--paper) 88%,transparent),color-mix(in srgb,var(--paper) 72%,transparent) 64%,var(--paper)),
+    url('./dawn.webp') center 58% / cover var(--paper);
+  background-attachment:fixed;
+}
+:root[data-theme] .app .main .topbar,
+:root[data-theme] .app nav.bottom-nav,
+:root[data-theme] #sheet[open],
+:root[data-theme] .app>.sidebar,
+:root[data-theme] .auth .auth-panel .auth-card {
+  background:var(--prism-gloss),var(--prism-fog);
+  color:var(--ink); border-color:var(--prism-edge);
+  box-shadow:var(--prism-rim),var(--prism-shadow);
+  -webkit-backdrop-filter:var(--prism-blur);backdrop-filter:var(--prism-blur);
+}
+:root[data-theme] .app .main .topbar {box-shadow:inset 0 -1px var(--prism-edge),0 5px 20px #15223507}
+:root[data-theme] #sheet[open] {background:var(--prism-gloss),var(--prism-card);border:1px solid var(--prism-edge);border-radius:30px}
+:root[data-theme] #sheet[open] .sheet-head {background:transparent;border-bottom:1px solid var(--line-soft)}
+:root[data-theme] #sheet::backdrop {background:#0b172a42;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+:root[data-theme] .app :is(.settings-card,.profile-panel,.q-card,.chat-panel,.timeline-board,.agenda-day,.book-level,.today-panel,.timeline-page .study-launcher,.timeline-page .focus-strip,.motivation-quote,.day-plan-card) {
+  background:linear-gradient(144deg,var(--prism-sheen),transparent 40%),var(--prism-card);
+  border:1px solid var(--prism-edge);color:var(--ink);border-radius:24px;
+  box-shadow:var(--prism-rim),var(--prism-shadow);
+}
+:root[data-theme] .app .timeline-page :is(.today-panel,.focus-strip,.study-launcher),:root[data-theme] .app .chat-panel {
+  -webkit-backdrop-filter:blur(17px) saturate(132%);backdrop-filter:blur(17px) saturate(132%);
+  background:var(--prism-gloss),var(--prism-fog);
+}
+:root[data-theme] .app :is(.topbar-right,.timeline-actions) .btn:not(.btn--primary),
+:root[data-theme] .app .topbar :is(.music-disc,.weather-chip),:root[data-theme] .app .coach-actions button,
+:root[data-theme] .app .older-chat {
+  background:var(--prism-fog);color:var(--ink);border:1px solid var(--prism-edge);
+  box-shadow:var(--prism-rim),0 3px 9px #1b35440a;border-radius:999px;
+}
+:root[data-theme] .app .timeline-page .next-card {
+  border:1px solid var(--prism-edge);border-radius:28px;
+  box-shadow:inset 0 1px 2px #ffffff94,inset 0 -1px 2px #ffffff56,0 16px 36px -16px #122b4a56;
+}
+:root[data-theme] .app .timeline-page .next-card::after{
+  background:linear-gradient(120deg,#06142966,transparent 90%),linear-gradient(0deg,#06142355,transparent 60%);
+}
+:root[data-theme] .app .next-card :is(.next-actions button:last-child,.next-add-button){
+  color:#14283d;background:#fffdf7;box-shadow:inset 0 1px 2px white,0 4px 16px #04163825;border:1px solid white;
+}
+:root[data-theme] .app .next-card .eyebrow {font:600 13px var(--sans);letter-spacing:.12em}
+:root[data-theme] .app .next-empty h3 {letter-spacing:.02em;font-weight:650}
+.orbit-summary {display:flex;align-items:center;gap:16px;margin-bottom:10px}
+.orbit-summary h3 {font:650 max(18px,calc(18px * var(--user-font-scale))) var(--sans);color:var(--ink)}
+.orbit-summary p {font-size:max(13px,calc(13px * var(--user-font-scale)));margin:5px 0 0;color:var(--ink-2)}
+.orbit {position:relative;display:grid;place-items:center;flex:none;width:68px;aspect-ratio:1;border-radius:50%;
+  background:var(--prism-fog);box-shadow:var(--prism-rim),0 5px 15px #13233710}
+.orbit svg {position:absolute;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:color-mix(in srgb,var(--prism-tint) 18%,transparent);stroke-width:5}
+.orbit circle:last-child {stroke:var(--prism-tint);stroke-linecap:round}
+.orbit b {font:650 15px var(--sans);font-variant-numeric:tabular-nums}
+:root[data-theme] .app .timeline-page .study-launcher-buttons .btn {
+  background:transparent; color:var(--ink); box-shadow:none; border:0; gap:8px; min-height:48px;
+}
+:root[data-theme] .app .study-launcher-buttons .btn :is(svg,span),
+.coach-welcome svg,.app .sidebar .nav-item .nav-icon {
+  display:inline-grid;place-items:center;color:#225677;background:linear-gradient(145deg,#f4fdff,#badff7);
+  padding:7px;width:34px;height:34px;border-radius:12px;flex:none;
+  box-shadow:inset 0 1px 1px #fff,0 3px 8px #23375411;
+}
+:root[data-theme] .app .study-launcher-buttons .btn span {font:700 19px/1 var(--sans)}
+:root[data-theme] .app .study-launcher-buttons .btn:nth-child(1) svg,.coach-welcome button:first-child svg,.app .sidebar [data-nav=timeline] .nav-icon {background:linear-gradient(145deg,#fff9eb,#ffdbac);color:#8c4d11}
+:root[data-theme] .app .study-launcher-buttons .btn:nth-child(2) svg,.coach-welcome button:nth-child(2) svg,.app .sidebar [data-nav=coach] .nav-icon {background:linear-gradient(145deg,#f2fff9,#a8e5d9);color:#145f54}
+:root[data-theme] .app .study-launcher-buttons .btn:nth-child(4) svg,.coach-welcome button:nth-child(4) svg,.app .sidebar [data-nav=book] .nav-icon {background:linear-gradient(145deg,#f9f6ff,#dbd0fa);color:#564092}
+:root[data-theme] .app .sidebar .nav-item .nav-icon svg {color:inherit;width:20px;height:20px}
+:root[data-theme] .app>.sidebar .nav-item.is-active {background:var(--prism-gloss),var(--prism-fog);border:1px solid var(--prism-edge);box-shadow:var(--prism-rim),var(--prism-shadow)}
+:root[data-theme] .app>.sidebar .nav-item.is-active::before {display:none}
+:root[data-theme] .app>.sidebar :is(.nav-item b,.nav-item small,.sidebar-tag,.sidebar-focus-sub,.sidebar-focus-title,.brand-lockup,.user-chip,.lock-btn) {color:var(--ink);opacity:1}
+:root[data-theme] .app .page-lead h2 {font-family:var(--sans);letter-spacing:-.02em;font-weight:680}
+:root[data-theme] .app .page-lead p:last-child,:root[data-theme] .app :is(.settings-card>p,.settings-row-info small,.profile-section-title,.due-empty,.q-card-foot,.msg-meta,.chat-head-info small){
+  color:var(--ink-2);font-size:max(13px,calc(13px * var(--user-font-scale)));line-height:1.6;
+}
+:root[data-theme] .app .settings-card h3 {font:650 max(19px,calc(19px * var(--user-font-scale))) var(--sans);color:var(--ink)}
+:root[data-theme] .app .chat-panel :is(.chat-head,.composer) {background:var(--prism-fog);border-color:var(--prism-edge)}
+:root[data-theme] .app .chat-head-info b {font-size:16px;color:var(--ink)}
+:root[data-theme] .app .chat-scroll {background:transparent;scroll-behavior:auto;overflow-anchor:none}
+:root[data-theme] .app .msg .msg-bubble {background:var(--prism-card);color:var(--ink);border:1px solid var(--prism-edge);box-shadow:var(--prism-rim);border-radius:6px 21px 21px;font-size:max(15px,calc(16px * var(--user-font-scale)));line-height:1.75;overflow-wrap:anywhere}
+:root[data-theme] .app .msg--user .msg-bubble {background:linear-gradient(135deg,#285568,#173c53);border-color:#ffffff40;color:white;border-radius:21px 6px 21px 21px}
+:root[data-theme] .app .msg-wrap {min-width:0}
+:root[data-theme] .app .msg {animation:none}
+:root[data-theme] .app .composer-input {background:var(--prism-card);border-radius:24px;border:1px solid var(--line);box-shadow:var(--prism-rim)}
+:root[data-theme] .app .composer-input textarea {font-size:max(16px,calc(16px * var(--user-font-scale)));color:var(--ink)}
+:root[data-theme] .app .composer-input textarea::placeholder {color:var(--ink-2)}
+:root[data-theme] .app .send-btn {border-radius:50%;min-height:44px;min-width:44px;background:#225266;color:white}
+:root[data-theme] .app .chat-panel :is(.photo-picker,.wrong-toggle) {border-radius:18px;font-size:13px;gap:5px;color:var(--ink);background:var(--prism-card);border:1px solid var(--line)}
+:root[data-theme] .app .chat-panel .wrong-toggle[aria-pressed=true] {background:#225266;color:#fff}
+.coach-welcome {margin:clamp(4px,3vh,52px) auto 18px;max-width:520px}
+.coach-welcome h3 {font:650 clamp(23px,3vw,32px) var(--sans);color:var(--ink)}
+.coach-welcome p {margin:6px 0 18px;font-size:14px;color:var(--ink-2)}
+.coach-welcome>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.coach-welcome button {display:flex;align-items:center;gap:10px;padding:15px 12px;font-size:max(14px,calc(15px * var(--user-font-scale)));border-radius:20px;background:var(--prism-gloss),var(--prism-fog);border:1px solid var(--prism-edge);color:var(--ink);box-shadow:var(--prism-rim),var(--prism-shadow);text-align:left}
+.coach-actions {display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}
+.coach-actions button,.older-chat {font-size:14px;min-height:44px;padding:8px 14px}
+.older-chat {display:block;margin:0 auto 16px}
+.coach-formula {overflow-x:auto;padding:6px 0}
+.coach-formula.answer {font-weight:600;background:var(--surface-2);padding:9px;border-radius:12px;margin:4px 0 10px}
+@media(max-width:980px) {
+  :root[data-theme] .app nav.bottom-nav {--dock-filter:var(--prism-blur);box-shadow:var(--prism-rim),0 12px 28px #0d1e3930}
+  :root[data-theme] .app nav.bottom-nav:has(> .is-active)::before {
+    background:radial-gradient(ellipse at 40% -20%,var(--prism-light),transparent 63%),color-mix(in srgb,var(--surface) 80%,var(--prism-tint) 20%);
+    border:1px solid var(--prism-edge);box-shadow:var(--prism-rim),0 4px 10px #0b182826;
+  }
+  :root[data-theme] .app nav.bottom-nav .bottom-item.is-active {color:var(--ink)}
+}
+@media(max-width:760px){
+  :root[data-theme] .app .timeline-page .timeline-head {padding:8px 0 14px;gap:14px}
+  :root[data-theme] .app .timeline-page .today-panel {padding:14px 17px 6px}
+  .orbit-summary {margin-bottom:4px;gap:12px}.orbit{width:56px}
+  :root[data-theme] .app .main .mobile-page-title {margin-bottom:0}
+  :root[data-theme] .app .chat-panel .chat-scroll {padding:14px 12px 4px}
+  :root[data-theme] .app .chat-panel .composer {padding:8px}
+  .coach-welcome button {gap:6px;padding:12px 8px;font-size:14px}
+  .coach-welcome {margin:10px 0}
+  :root[data-theme] .app .chat-panel .composer-top {gap:5px}
+  :root[data-theme] .app .chat-panel :is(.photo-picker,.wrong-toggle) {padding:6px 9px}
+  :root[data-theme] .app .timeline-page .study-launcher-buttons .btn {gap:6px}
+  :root[data-theme] .app .chat-panel .msg--user .msg-avatar {display:none}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .coach-welcome button,.coach-actions button,.app .study-launcher-buttons .btn,.app .nav-item {transition:transform .22s ease,box-shadow .22s ease}
+  .coach-welcome button:hover,.coach-actions button:hover,.app .study-launcher-buttons .btn:hover,.app .nav-item:hover {transform:translateY(-2px)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  @keyframes prism-lift {from{opacity:.3;transform:translateY(12px) scale(.988)}}
+  #sheet[open],.app .msg:last-of-type {animation:prism-lift .24s ease-out}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  :root[data-theme] {--prism-blur:none;--prism-fog:var(--surface);--prism-card:var(--surface);--prism-gloss:linear-gradient(transparent,transparent);--prism-edge:var(--line-strong)}
+  :root[data-theme] .app .timeline-page :is(.today-panel,.focus-strip,.study-launcher),:root[data-theme] .app .chat-panel {backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+
+/* The reflection follows the active surface without shifting its contents. */
+@media(prefers-reduced-motion:no-preference) and (prefers-reduced-transparency:no-preference) {
+  :root[data-theme] :is(.app nav.bottom-nav,.app .topbar,.app .study-launcher,.app .today-panel,.app>.sidebar .nav-item,.coach-welcome button,.auth .auth-card,#sheet[open]) {
+    --prism-gloss:radial-gradient(ellipse 120px 54px at var(--gleam,18%) 0%,var(--prism-light),transparent 90%),
+      radial-gradient(ellipse 100px 35px at calc(100% - var(--gleam,18%)) 100%,var(--prism-sheen),transparent),
+      linear-gradient(142deg,var(--prism-sheen),transparent 34% 74%,var(--prism-sheen));
+  }
+}
+:root[data-theme] .app .timeline-page .timeline-actions .btn--soft {
+  background:var(--prism-card);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+}
+:root[data-theme] .app .coach-welcome button {background:var(--prism-gloss),var(--prism-card)}
+:root[data-theme] .app .coach-welcome {padding:12px 0}
+:root[data-theme] .app .coach-formula::before {display:block;font-size:12px;color:var(--ink-2);content:"算式";margin-bottom:3px}
+:root[data-theme] .app .coach-formula.answer::before {content:"结果"}
+:root[data-theme] .app .coach-formula .katex {font-size:1.2em}
+:root[data-theme] .app .orbit[aria-valuenow="0"] circle:last-child {opacity:0}
+:root[data-theme] .app .nav-item .nav-icon {border:none}
+:root[data-theme] .app .sidebar .nav-item .nav-icon svg {stroke:currentColor}
+:root[data-theme] .app nav.bottom-nav {
+  background:var(--prism-gloss),color-mix(in srgb,var(--surface) 49%,transparent);
+  border:1px solid var(--prism-edge);border-radius:38px;
+  box-shadow:inset 0 1.5px 1px var(--prism-light),inset 0 -1.5px 2px var(--prism-sheen),
+    inset 2px 1px 3px var(--prism-edge),0 9px 28px #12264022,0 1px 3px #12264016;
+}
+:root[data-theme] .app nav.bottom-nav:has(> .is-active)::before {
+  background:radial-gradient(ellipse 80% 45% at 48% -6%,var(--prism-light),transparent),
+    radial-gradient(ellipse 36% 92% at -9% 55%,#f6a56761,transparent),
+    radial-gradient(ellipse 34% 88% at 104% 50%,#66baff59,transparent),
+    color-mix(in srgb,var(--surface) 68%,color-mix(in srgb,var(--prism-tint) 52%,transparent));
+}
+@media(max-width:760px) {
+  :root[data-theme] .app .chat-panel .coach-welcome {margin-top:0}
+  :root[data-theme] .app .chat-panel .coach-welcome button {flex-direction:column;align-items:flex-start;padding:14px 16px}
+  :root[data-theme] .app .chat-panel .chat-scroll {background:color-mix(in srgb,var(--surface) 32%,transparent)}
+  :root[data-theme] #sheet[open] .field>span {font-size:max(13px,calc(13px * var(--user-font-scale)))}
+}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  :root[data-theme] {--prism-fog:var(--surface);--prism-card:var(--surface)}
+  :root[data-theme] .app nav.bottom-nav {background:var(--surface)}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  :root[data-theme] .app nav.bottom-nav,:root[data-theme] .app nav.bottom-nav:has(> .is-active)::before,
+  :root[data-theme] .app .timeline-page .timeline-actions .btn--soft {background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+  :root[data-theme] .app nav.bottom-nav:has(> .is-active)::before {border:2px solid var(--ink)}
+}
+/* Keep artwork outside the text column on illustrated themes. */
+:root:is([data-theme=plum],[data-theme=custom]) .app .view .page-lead,
+:root:is([data-theme=plum],[data-theme=custom]) .app .timeline-head>div:first-child {
+  position:relative;isolation:isolate;
+}
+:root:is([data-theme=plum],[data-theme=custom]) .app .view .page-lead::before,
+:root:is([data-theme=plum],[data-theme=custom]) .app .timeline-head>div:first-child::before {
+  content:"";position:absolute;pointer-events:none;z-index:-1;inset:-10px -8px;
+  background:linear-gradient(90deg,var(--prism-card),var(--prism-fog) 64%,transparent);
+  -webkit-mask-image:linear-gradient(transparent,#000 13% 87%,transparent);
+  mask-image:linear-gradient(transparent,#000 13% 87%,transparent);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+:root[data-theme] .app .book-page :is(.empty-state,.book-level) {background:var(--prism-card);-webkit-backdrop-filter:var(--prism-blur);backdrop-filter:var(--prism-blur)}
+:root[data-theme] .app .book-page .empty-state p {font-size:max(14px,calc(14px * var(--user-font-scale)));color:var(--ink-2)}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  :root:is([data-theme=plum],[data-theme=custom]) .app .view .page-lead::before,
+  :root:is([data-theme=plum],[data-theme=custom]) .app .timeline-head>div:first-child::before {
+    background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+}

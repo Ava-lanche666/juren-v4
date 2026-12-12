@@ -25,10 +25,10 @@ const KB = [
   {name:'概率',re:/概率|条件概率|贝叶斯|期望|方差|独立事件/,definition:'条件概率 P(A|B)=P(A∩B)/P(B)，要求 P(B)>0。独立事件满足 P(A∩B)=P(A)P(B)。',method:'先写事件含义，再确定条件方向；全概率按互斥完备事件划分，贝叶斯用于已知结果反推原因。',example:'若 P(A∩B)=0.2，P(B)=0.5，则 P(A|B)=0.4。',why:'条件概率把样本空间限制在 B 内，再计算 A 在其中的占比。',mistake:'互斥不等于独立；P(A|B) 一般不等于 P(B|A)。',practice:'独立事件 A、B 概率分别为 0.3 和 0.4，交集概率是多少？答案：0.12。'},
 ];
 function norm(s){return String(s??'').normalize('NFKC').trim();}
-export function recentUserMessages(message,state){const history=(state?.chats||[]).filter(m=>m.role==='user'&&typeof m.content==='string').slice(-12).map(m=>norm(m.content));if(history.at(-1)===norm(message))history.pop();return history;}
+export function recentUserMessages(message,state){const history=(state?.chats||[]).slice(-48).filter(m=>m.role==='user'&&typeof m.content==='string').slice(-12).map(m=>norm(m.content));if(history.at(-1)===norm(message))history.pop();return history;}
 const follow=/^(?:那|所以|然后|可是|为什么|怎么|如何|没|不|再|继续|换|能否|能不能|能|举|有|这个|那个|上面|刚才|第二|第一|第三|详细|简单|举例|反例|例子|练习|答案|解释)/;
 function isFollow(s){return s.length<=45 && follow.test(s);}
-function topicOf(text){let best=null,score=0;for(const k of KB){const match=norm(text).match(k.re);if(!match)continue;const weight=match[0].length+(k.name===match[0]?10:0);if(weight>score){best=k;score=weight;}}return best;}
+export function topicOf(text){let best=null,score=0;for(const k of KB){const match=k.name===text?[text]:norm(text).match(k.re);if(!match)continue;const weight=match[0].length+(k.name===match[0]?10:0);if(weight>score){best=k;score=weight;}}return best;}
 function dateISO(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function dataReply(text,state){const qs=state?.questions||[],p=state?.profile||{},today=dateISO();
 if(/我的(?:目标|专业|学习时段)|你记得我|你知道我什么/.test(text)){return '根据本地保存的学习资料：\n'+[['专业',p.major],['目标',p.goal],['学习时段',p.studyWindow]].filter(([,v])=>v).map(([k,v])=>k+'：'+v).join('\n')+(!p.major&&!p.goal&&!p.studyWindow?'还没有填写相关信息。':'');}

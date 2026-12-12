@@ -1,7 +1,8 @@
-import { coachReply, recentUserMessages } from './coach-local.js?v=72';
-import { localMath, mathRequest } from './local-math.js?v=72';
+import { coachReply, topicOf } from './coach-local.js?v=80';
+import { tutor, searchQuestions } from './tutor.js?v=80';
+import { localMath, mathRequest } from './local-math.js?v=80';
 import { makeDayPlans, planText } from './day-plan.js?v=61';
-import { parseScheduleText } from './parser.js';
+import { toISODate, parseScheduleText } from './parser.js';
 
 /* 聚仁 · 错题教练
  * 两条引擎：
@@ -215,7 +216,9 @@ export function analyzeLocally(payload, state) {
   const sameType = prior.filter((q) => q.errorType === errorType).length;
   const diagnosisTpl = ERROR_DIAGNOSIS[errorType] || ERROR_DIAGNOSIS['思路卡住'];
   const diagnosis = diagnosisTpl.replace(/\{tag\}/g, tags[0]);
-  const steps = STEP_LIBRARY[tag] || STEP_LIBRARY['通用'];
+  const lesson = topicOf(payload.text || '');
+  const related = searchQuestions(prior, payload.text, toISODate(new Date()))[0];
+  const steps = lesson ? [lesson.definition,lesson.method,'参照例题：'+lesson.example,'检查：'+lesson.mistake] : STEP_LIBRARY[tag] || STEP_LIBRARY['通用'];
 
   const goalNote = state?.profile?.goal ? `记得你的目标是「${state.profile.goal}」，这道题可以放进这个目标里看。` : '';
   const memory = prior.length
@@ -227,10 +230,10 @@ export function analyzeLocally(payload, state) {
     model: '本地推演',
     tags,
     summary: `这道${payload.subject || ''}题的核心是「${tags[0]}」。先别急着重算，先确认自己卡在"条件翻译"还是"最后运算"。`,
-    diagnosis,
-    memory,
+    diagnosis: payload.myAnswer && payload.correctAnswer ? '对照你的答案「'+payload.myAnswer.slice(0,80)+'」和记录答案「'+payload.correctAnswer.slice(0,80)+'」，从第一次出现差异的步骤开始检查。'+diagnosis : diagnosis,
+    memory: related ? '建议对照错题 #'+related.no+'「'+String(related.text).slice(0,48)+'」。'+memory : memory,
     steps,
-    variant: VARIANT_LIBRARY[tag] || VARIANT_LIBRARY['通用'],
+    variant: lesson?.practice || VARIANT_LIBRARY[tag] || VARIANT_LIBRARY['通用'],
     nextActions: [
       '把错题重做一遍，只写关键步骤，控制在 5 分钟内',
       '用一句话向自己解释：为什么这一步可以用这个定理',
@@ -246,7 +249,7 @@ export function localChatReply(message, state) {
   const enhanced = coachReply(text,state);
   if (enhanced) return enhanced;
   const tags = detectTags({ text });
-  const due = (state.questions || []).filter((q) => q.nextReview && q.nextReview <= new Date().toISOString().slice(0, 10));
+  const due = (state.questions || []).filter((q) => q.nextReview && q.nextReview <= toISODate(new Date()));
   if (/错题|不会|做错|卡住/.test(text)) {
     return [
       `听起来卡在「${tags[0]}」附近。`,
@@ -519,34 +522,65 @@ export async function chatWithDirect(message, state, settings = {}) {
   return data?.choices?.[0]?.message?.content || data?.content || '';
 }
 
+// Only use a ready, Chinese-capable on-device session. Never initiate a model download.
+async function deviceReply(text,state) {
+  const api=globalThis.LanguageModel;
+  if(!api?.availability || text.length>2000)return;
+  const options={expectedInputs:[{type:'text',languages:['zh']}],expectedOutputs:[{type:'text',languages:['zh']}]};
+  let session;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),12000);
+  try {
+    if(await api.availability(options)!=='available')return;
+    const signal=controller.signal;
+    session=await api.create({...options,signal,initialPrompts:[{role:'system',content:'你是聚仁学习教练，用简体中文回答学习问题。给出具体步骤和例子，不确定时说明。没有执行日程或修改记录的权限。'}]});
+    const turns=(state.chats||[]).slice(-7);
+    if(turns.at(-1)?.content===text)turns.pop();
+    const context=turns.filter(t=>t.kind==='text').map(t=>(t.role==='user'?'学生':'教练')+'：'+t.content.slice(0,260)).join('\n');
+    const answer=await session.prompt(context+'\n学生：'+text,{signal});
+    if(answer?.trim())return {text:answer.trim(),engine:'device'};
+  } catch { /* Unsupported language or memory limit: continue offline. */ }
+  finally { clearTimeout(timer); session?.destroy?.(); }
+}
+
 async function localConversation(message,state) {
-  const text = String(message || '').normalize('NFKC').trim();
-  const prior = recentUserMessages(text,state);
-  let request = mathRequest(text);
-  if (!request && /^(?:那|再|接着|继续|把它|对它)?(?:求导|求积分|积分|因式分解|展开|化简|解方程)[吧呢。？?]*$/.test(text)) {
-    const command = text.match(/求导|求积分|积分|因式分解|展开|化简|解方程/)?.[0];
-    for (const old of [...prior].reverse()) {
-      const previous = mathRequest(old);
-      if (previous) { request = {...previous,operation:mathRequest((command==='积分'?'求积分':command)+' x').operation}; break; }
+  const text = String(message || '').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,x=>'^('+x.normalize('NFKC').replace('−','-')+')').normalize('NFKC').trim();
+  const custom=tutor(text,state);
+  if(custom)return custom;
+  const last=state.chats?.slice(-5).reverse().find(m=>m.role==='assistant')?.context;
+  let request=mathRequest(text.replace(/^对(.+?)求导[?。]*$/,'求导 $1').replace(/^积分\s*(?=[a-z0-9(])/i,'求积分 '));
+  if(!request && last?.kind==='math' && /^(?:那|再|接着|继续|把它|对它|对结果|对原式)?(?:求导|求积分|积分|因式分解|展开|化简|解方程)[吧呢。?]*$/.test(text)){
+    const source=/原式/.test(text)?last.source:last.result.replace(/\s*\+\s*C$/,'');
+    if(!source.includes('=') && !/[\u3400-\u9fff]/.test(source)){
+      const command=text.match(/求导|求积分|积分|因式分解|展开|化简|解方程/)[0];
+      request={source,variable:last.variable,operation:mathRequest((command==='积分'?'求积分':command)+' x').operation};
     }
   }
   if (request) {
     try {
       const result = await localMath(request);
+      const power = request.source.replace(/\s/g,'').match(/^([+-]?\d{1,6}\*?)?([xyzt])\^\(?(\d{1,3})\)?$/);
       const steps = {
-        derivative:'先识别函数结构，再用求导规则。可把结果代入具体点检查。',
+        derivative:power && +power[3]>0 && power[2]===request.variable ?
+          '用幂函数求导法则。先把指数 '+power[3]+' 乘到原系数 '+(power[1]?.replace('*','')||1)+' 上，再把指数减 1，新指数为 '+(power[3]-1)+'。':'先识别函数结构，再用求导规则。可把结果代入具体点检查。',
         integral:'不定积分需加任意常数 C。可对所得原函数求导，检查是否回到被积函数。',
         solve:'将结果代回原方程，检查定义域及是否存在增根。',
         factor:'将因式重新展开，可检查是否与原式一致。',
         expand:'将各项相乘并合并同类项。',
         numeric:'结果由本地符号计算引擎给出。'
       };
-      return {text:'算式：'+request.source+'\n\n结果：'+result+'\n\n'+(steps[request.operation]||''),engine:'local-math'};
+      return {text:'算式：'+request.source+'\n\n结果：'+result+'\n\n'+(steps[request.operation]||''),engine:'local-math',context:{kind:'math',source:request.source,result,variable:request.variable}};
     } catch(error) {
       return {text:'本机计算未完成：'+error.message+'\n可以检查括号、变量、运算符，或把复杂算式拆成几步。',engine:'local-math'};
     }
   }
-  return {text:localChatReply(text,state),engine:'local'};
+  const output=localChatReply(text,state);
+  if (/^这个问题超出|^我在。/.test(output)) {
+    const generated=await deviceReply(text,state);
+    if(generated)return generated;
+  }
+  const topic=output.match(/^【([^】]+)】/)?.[1];
+  return {text:output,engine:'local',context:topic?{kind:'lesson',topic}:undefined};
 }
 
 export async function chat(message,state,settings={}) {
@@ -559,7 +593,7 @@ export async function chat(message,state,settings={}) {
       return {text,engine:settings.aiMode};
     } catch(err) {
       const fallback = await localConversation(message,state);
-      return {text:fallback.text+'\n\n（模型暂时不可用，以上为本地回复。）',engine:'local-fallback'};
+      return {...fallback,text:fallback.text+'\n\n（模型暂时不可用，以上为本地回复。）',engine:'local-fallback'};
     }
   }
   return localConversation(message,state);

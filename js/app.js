@@ -17,7 +17,9 @@ import {
   addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
 } from './parser.js';
-import * as ai from './ai.js?v=72';
+import * as ai from './ai.js?v=80';
+import { releaseMath } from './local-math.js?v=80';
+import { showCalculatorMath } from './calculator-display.js?v=67';
 import { cropQuestionPhoto, loadMathRenderer, normalizePhoto, recognizeQuestion, renderQuestionMath } from './question-image.js?v=55';
 import { ensureWeather, searchCity, weatherFor, demoWeather, DEFAULT_CITY } from './weather.js';
 
@@ -38,7 +40,7 @@ const CATEGORY_TONE = {
   personal: '#a99cff',
 };
 const CATEGORY_NAMES = EVENT_CATEGORIES;
-const VIEW_TITLES = { timeline: '时间轴', coach: '错题教练', book: '错题本', settings: '设置与扩展' };
+const VIEW_TITLES = { timeline: '时间轴', coach: '学习教练', book: '错题本', settings: '设置与扩展' };
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const SUBJECTS = [
   '高等数学', '线性代数', '大学物理', '程序设计', '大学英语', '电路原理',
@@ -98,6 +100,7 @@ async function initNativeShell() {
 const MAX_DAY_MINUTES = 10 * 60;
 
 let state = null;
+let chatLimit = 36;
 let deferredInstall = null;
 let levelUpTimer = null;
 let levelUpReturnFocus = null;
@@ -564,7 +567,10 @@ function renderView() {
   const draft = ui.view === 'coach' && ui.wrongMode ? captureWrongForm() : null;
   if (ui.view === 'timeline') root.innerHTML = timelineHTML();
   else if (ui.view === 'coach') {
+    const plainDraft = preserveCoachScroll && !ui.wrongMode ? $('#chatInput')?.value : '';
     root.innerHTML = coachHTML();
+    if(plainDraft) $('#chatInput').value=plainDraft;
+    renderChatMath(root);
     if (draft) restoreWrongForm(draft);
     if (preserveCoachScroll) {
       const composer = root.querySelector('.composer');
@@ -965,6 +971,7 @@ function scheduleAutoLock() {
 async function lockApp(auto = false) {
   if (!state) return;
   closeLevelUp();
+  releaseMath();
   closeDocumentTool(false,true);
   clearTimeout(ui.lockTimer);
   clearInterval(ui.clockTimer);
@@ -988,6 +995,9 @@ async function lockApp(auto = false) {
     showToast('已锁定，但免密记录未能删除；再次打开可能自动进入', 'error');
   }
   state = null;
+  chatLimit = 36;
+  ui.busy = ui.typing = false;
+  $('#viewRoot').replaceChildren();
   $('#authView').hidden = false;
   $('#appView').hidden = true;
   renderAuthMode('login');
@@ -1005,7 +1015,29 @@ function registerSW() {
 
 /* ---------------- 事件绑定（全局） ---------------- */
 
+function bindReflections() {
+  const quiet=matchMedia('(prefers-reduced-motion:reduce), (prefers-reduced-transparency:reduce), (prefers-contrast:more)');
+  const selector='.bottom-nav,.topbar,.study-launcher,.today-panel,.nav-item,.coach-welcome button,.auth-card,#sheet[open]';
+  let frame=0, surface, x=0;
+  function reflect(event) {
+    if(quiet.matches || !event.isPrimary)return;
+    const target=event.target.closest?.(selector);
+    if(!target)return;
+    surface=target; x=event.clientX;
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{
+      frame=0;
+      if(!surface.isConnected)return;
+      const box=surface.getBoundingClientRect();
+      surface.style.setProperty('--gleam',Math.round(Math.max(0,Math.min(1,(x-box.left)/box.width))*100)+'%');
+    });
+  }
+  document.addEventListener('pointerdown',reflect,{passive:true});
+  document.addEventListener('pointermove',reflect,{passive:true});
+}
+
 function bindGlobalEvents() {
+  bindReflections();
   bindMusicDock();
   bindDockLens($('.bottom-nav'), navigate);
   $('#authForm').addEventListener('submit', submitAuth);
@@ -1165,6 +1197,8 @@ function timelineHTML() {
   const due = dueQuestions().length;
   const reviewed = state.questions.filter(q => q.reviews?.some(r =>
     r.at && toISODate(new Date(r.at)) === today)).length;
+  const percent = tasks.length ? Math.round(complete*100/tasks.length) : 0;
+  const focusToday = (state.focusSessions||[]).filter(s=>s.date===today).reduce((n,s)=>n+Number(s.minutes),0);
   const headline = isCurrentWeek ? `第 ${isoWeek(start)} 周` : `${fmtShort(startISO)} — ${fmtShort(endISO)}`;
   const summary = weekEvents.length
     ? `${weekEvents.length} 个日程 · ${deadlines} 个截止 · ${conflicts.length ? `${conflicts.length} 处时间冲突` : '没有冲突'}`
@@ -1191,8 +1225,8 @@ function timelineHTML() {
       <span class="fracture-skin" aria-hidden="true"></span>
       <p class="eyebrow eyebrow--light">今日安排</p>
       <div class="next-empty">
-        <h3>${tasks.length && complete === tasks.length ? '今天的计划已完成' : '接下来，想学什么？'}</h3>
-        <p>${due ? `有 ${due} 道错题等你复习` : '挑一件事，给它留出时间。'}</p>
+        <h3>${tasks.length && complete === tasks.length ? '今天的计划已完成' : '今天，想学点什么？'}</h3>
+        <p>${due ? `有 ${due} 道错题等你复习` : '从一件小事开始，给自己留点余裕。'}</p>
       </div>
       <button class="next-add-button" data-action="add-event-day" data-date="${today}" type="button">${icon('plus', 14)} 添加日程</button>
     </article>`;
@@ -1215,8 +1249,13 @@ function timelineHTML() {
         ${nextCard}
 
         <section class="today-panel" aria-label="今日学习进度">
-          <div class="today-row"><h3>今日计划</h3><strong>${complete} / ${tasks.length}</strong></div>
-          <progress aria-label="今日日程完成数" value="${complete}" max="${tasks.length || 1}"></progress>
+          <div class="orbit-summary">
+            <div class="orbit" role="progressbar" aria-label="今日完成率" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100">
+              <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="${percent} 100"/></svg>
+              <b>${percent}%</b>
+            </div>
+            <div><h3>今日计划</h3><p>完成 ${complete} / ${tasks.length}　专注 ${focusToday} 分钟</p></div>
+          </div>
           <button type="button" class="daily-link" data-action="daily-list">
             <span>${icon('check',18)} ${tasks.length ? `剩余 ${tasks.length - complete} 项` : '安排今天'}</span>${icon('chevronRight',15)}
           </button>
@@ -1417,11 +1456,11 @@ function coachHTML() {
     <section class="view coach-page">
       <div class="page-lead">
         <div>
-          <p class="eyebrow">DIALOGUE / 错题不是收藏</p>
-          <h2>把错题，拆成下一次的判断。</h2>
-          <p>${total ? `已记住 ${total} 道错题${due ? `，今天有 ${due} 道待复习` : ''}。` : '从第一道错题开始，我会慢慢记住你。'}</p>
+
+          <h2>一起理清思路</h2>
+          <p>${total ? `已记住 ${total} 道错题${due ? `，今天有 ${due} 道待复习` : ''}。` : '可以直接问一道题，也可以让我安排今天的学习。'}</p>
         </div>
-        <span class="pill ${isServer ? 'pill--server' : isDirect ? 'pill--local' : 'pill--local'}">${isServer ? 'MODEL GATEWAY' : isDirect ? 'YOUR API' : 'LOCAL ENGINE'}</span>
+        <span class="pill ${isServer ? 'pill--server' : isDirect ? 'pill--local' : 'pill--local'}">${isServer ? 'MODEL GATEWAY' : isDirect ? 'YOUR API' : '本机处理'}</span>
       </div>
 
       <div class="coach-layout">
@@ -1430,15 +1469,15 @@ function coachHTML() {
             <span class="coach-avatar coach-avatar-art" aria-hidden="true"></span>
             <div class="chat-head-info">
               <b>聚仁教练</b>
-              <small><i class="status-dot"></i>${isServer ? `模型网关 · ${esc(state.profile.settings.aiModel || '默认模型')}` : isDirect ? `自己的 API · ${esc(state.profile.settings.aiModel || '模型')}` : '增强本地教练 · 数据不出设备'}</small>
+              <small><i class="status-dot"></i>${isServer ? `模型网关 · ${esc(state.profile.settings.aiModel || '默认模型')}` : isDirect ? `自己的 API · ${esc(state.profile.settings.aiModel || '模型')}` : '本机推演 · 离线可用'}</small>
             </div>
-            <span class="pill ${isServer ? 'pill--server' : 'pill--local'}">${isServer ? 'API' : isDirect ? 'DIRECT' : 'LOCAL'}</span>
+            <span class="pill ${isServer ? 'pill--server' : 'pill--local'}">${isServer ? 'API' : isDirect ? 'DIRECT' : '本地'}</span>
           </div>
 
           <div class="chat-scroll" id="chatScroll">
-            <div class="chat-day">今天 · 对话</div>
-            ${state.chats.map(chatMessageHTML).join('')}
-            ${state.chats.length <= 1 && !ui.typing ? chatStartersHTML() : ''}
+            ${state.chats.length>chatLimit?'<button class="older-chat" data-action="earlier-chat" type="button">查看更早的消息</button>':''}
+            ${state.chats.length<=1 && state.chats[0]?.id==='chat_seed_01' && !ui.typing?chatStartersHTML():state.chats.slice(-chatLimit).map(chatMessageHTML).join('')}
+            ${!ui.typing && !ui.wrongMode ? coachActions() : ''}
             ${ui.typing ? typingHTML() : ''}
           </div>
 
@@ -1446,11 +1485,11 @@ function coachHTML() {
             <div class="composer-top">
               <button class="wrong-toggle" data-action="wrong-toggle" aria-pressed="${ui.wrongMode}" type="button">标记为错题</button>
               <div class="photo-quick-actions">
-                <label class="photo-picker" for="questionCamera">📷 拍照录题<input class="photo-file-input" id="questionCamera" type="file" accept="image/*" capture="environment" aria-label="拍摄题目"></label>
+                <label class="photo-picker" for="questionCamera">${icon('scan',15)} 拍照录题<input class="photo-file-input" id="questionCamera" type="file" accept="image/*" capture="environment" aria-label="拍摄题目"></label>
                 <label class="photo-picker" for="questionGallery">选相册<input class="photo-file-input" id="questionGallery" type="file" accept="image/*" aria-label="选择题目图片"></label>
               </div>
             </div>
-            <p class="photo-capture-tip">拍照时请对焦题目，让文字清晰、画面尽量拍正，避开反光和屏幕边框。</p>
+            <p class="photo-capture-tip" ${ui.wrongMode ? '' : 'hidden'}>拍照时请对焦题目，让文字清晰、画面尽量拍正，避开反光和屏幕边框。</p>
 
             <div class="wrong-fields" id="wrongFields" ${ui.wrongMode ? '' : 'hidden'}>
               <div class="form-grid form-grid--2">
@@ -1507,7 +1546,7 @@ function coachHTML() {
             </div>
 
             <div class="composer-input">
-              <textarea id="chatInput" rows="1" placeholder="${ui.wrongMode ? '补充你当时的思路，或直接发送…' : '贴一道题，或问我怎么安排时间…'}" aria-label="输入消息"></textarea>
+              <textarea id="chatInput" rows="1" placeholder="${ui.wrongMode ? '补充你当时的思路，或直接发送…' : '问一道题，或说说你的计划…'}" aria-label="输入消息"></textarea>
               <button class="send-btn" data-action="send-chat" type="button" aria-label="发送消息" title="发送" ${ui.busy ? 'disabled' : ''}>${icon('send', 16)}</button>
             </div>
           </div>
@@ -1535,10 +1574,12 @@ function chatMessageHTML(m) {
     <div class="msg ${isUser ? 'msg--user' : 'msg--assistant'}">
       <span class="msg-avatar ${isUser ? '' : 'coach-avatar-art'}">${isUser ? esc(initials(state.profile.name)) : ''}</span>
       <div class="msg-wrap">
-        <div class="msg-meta"><b>${isUser ? esc(state.profile.name) : '聚仁教练'}</b><span>${timeAgo(m.createdAt)}</span></div>
+        <div class="msg-meta"><b>${isUser ? esc(state.profile.name) : m.engine==='device'?'聚仁 · 设备模型':'聚仁教练'}</b><span>${timeAgo(m.createdAt)}</span></div>
         <div class="msg-bubble">
           ${isUser && m.kind === 'wrong' ? `<span class="wrong-badge">${icon('alert', 10)} 错题 · ${esc(m.subject || '未分类')}</span>` : ''}
-          ${mdLite(m.content || '')}
+          ${!isUser && m.context?.kind==='math' && typeof m.context.result==='string' && !/[一-龥]/.test(m.context.result)
+            ? `<div class="coach-formula" data-source="${esc(m.context.source)}"></div><div class="coach-formula answer" data-source="${esc(m.context.result)}"></div>${mdLite(m.content.split('\n\n').slice(2).join('\n\n'))}`
+            : mdLite(m.content || '')}
           ${q?.imageDataUrl ? `<img class="chat-question-photo" src="${esc(q.imageDataUrl)}" alt="错题原图">` : ''}
         </div>
       </div>
@@ -1577,16 +1618,28 @@ function analysisCardHTML(q) {
 }
 
 
+function renderChatMath(root) {
+  for(const item of $$('.coach-formula',root))showCalculatorMath(item,item.dataset.source,{result:item.classList.contains('answer')});
+}
 function chatStartersHTML() {
-  return `
-    <div class="chat-starters">
-      <p>你可以这样开始</p>
-      <div>
-        <button data-action="chat-starter" data-mode="wrong" type="button">分析一道错题</button>
-        <button data-action="chat-starter" data-mode="chat" data-text="这周事情很多，帮我看看怎么安排更合理。" type="button">这周怎么安排</button>
-        <button data-action="chat-starter" data-mode="chat" data-text="我总是在计算题上丢分，有什么检查流程？" type="button">怎么减少粗心</button>
-      </div>
-    </div>`;
+  const cards = [
+    ['timer','找学习时间','给我安排 30 分钟学习'],
+    ['layers','矩阵消元','求矩阵的秩 [[1,2,3],[2,4,6],[0,1,1]]'],
+    ['target','随堂测验','考考我 C语言指针'],
+    ['book','复习错题','找出到期错题']
+  ];
+  return `<div class="coach-welcome"><h3>从哪里开始？</h3><p>选一个问题，或直接在下方输入。</p><div>${cards.map(([symbol,name,text])=>`<button data-action="chat-starter" data-text="${esc(text)}" type="button">${icon(symbol,20)}${name}</button>`).join('')}</div></div>`;
+}
+function coachActions(){
+  const last=state.chats.at(-1);
+  if(!last||last.role!=='assistant'||last.id==='chat_seed_01')return '';
+  const c=last.context;
+  const choices={
+    quiz:['提示','看答案'],graded:['再来一题','学习周报'],math:c?.result?.includes('=')?['考考我矩阵','学习周报']:['再求导','对原式积分'],
+    matrix:['那自由变量呢','考考我矩阵的秩'],lesson:['举个例子','易错点','考考我'],
+    plan:['改成 15 分钟','换到明天上午'],question:['看答案','提示']
+  }[c?.kind]||['找出到期错题','给我安排 30 分钟学习','学习周报'];
+  return `<div class="coach-actions">${c?.slot?'<button type="button" data-action="coach-slot">＋ 放进时间轴</button>':''}${choices.map(t=>`<button data-action="chat-starter" type="button" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
 }
 
 function typingHTML() {
@@ -1886,6 +1939,9 @@ async function sendChat() {
     ui.typing = false;
     return;
   }
+  const owner = state;
+  main.value = '';
+  chatLimit=36;
   state.chats.push({
     id: id('chat'), role: 'user', kind: 'text', content: mainText, createdAt: new Date().toISOString(),
   });
@@ -1895,9 +1951,9 @@ async function sendChat() {
   scrollChat();
   try {
     const reply = await ai.chat(mainText, state, state.profile.settings);
-    if (!state) return;
+    if (state !== owner) return;
     state.chats.push({
-      id: id('chat'), role: 'assistant', kind: 'text', content: reply.text, createdAt: new Date().toISOString(),
+      id: id('chat'), role: 'assistant', kind: 'text', content: reply.text, context:reply.context, engine:reply.engine, createdAt: new Date().toISOString(),
     });
     ui.typing = false;
     ui.busy = false;
@@ -1905,9 +1961,9 @@ async function sendChat() {
     renderView();
     scrollChat();
   } catch (err) {
+    if(state!==owner)return;
     ui.typing = false;
     ui.busy = false;
-    if (!state) return;
     state.chats.push({
       id: id('chat'), role: 'assistant', kind: 'text',
       content: `我暂时没能回复：${err.message}。再试一次，或者切到本地推演模式。`,
@@ -2132,11 +2188,11 @@ function settingsHTML() {
     <section class="view settings-page">
       <div class="page-lead">
         <div>
-          <p class="eyebrow">SYSTEM / 你的空间</p>
-          <h2>把边界设清楚，再谈智能。</h2>
-          <p>模型、天气、模块都可以换；你的数据始终留在本机加密仓库里。</p>
+          <p class="eyebrow">个人空间</p>
+          <h2>外观与偏好</h2>
+          <p>管理主题、教练模式和本机数据。</p>
         </div>
-        <span class="pill pill--quiet">SCHEMA v${state.schemaVersion}</span>
+        <span class="pill pill--quiet">聚仁 · v80</span>
       </div>
 
       <div class="settings-layout">
@@ -2214,7 +2270,7 @@ function settingsHTML() {
               </span>
             </div>
             <div class="radio-row radio-row--3">
-              <label class="radio-card"><input type="radio" name="aiMode" value="local" ${!isServer && !isDirect ? 'checked' : ''}><b>增强本地教练</b><small>离线知识、符号计算和近期上下文</small></label>
+              <label class="radio-card"><input type="radio" name="aiMode" value="local" ${!isServer && !isDirect ? 'checked' : ''}><b>增强本地教练</b><small>离线检索、矩阵消元、随堂测验和日程规划。若浏览器已有可用中文本机模型，也可辅助回答。</small></label>
               <label class="radio-card"><input type="radio" name="aiMode" value="direct" ${isDirect ? 'checked' : ''}><b>自己的 API</b><small>填 Key，直连模型</small></label>
               <label class="radio-card"><input type="radio" name="aiMode" value="server" ${isServer ? 'checked' : ''}><b>服务器网关</b><small>由部署者配置 Key</small></label>
             </div>
@@ -3240,7 +3296,26 @@ async function handleAction(action, ds = {}, el = null) {
     case 'next-quote':
       await flipMotivationQuote();
       break;
+    case 'earlier-chat': {
+      const scroll=$('#chatScroll');
+      const older=state.chats.slice(0,-chatLimit).slice(-36);
+      const before=scroll.scrollHeight;
+      const top=scroll.scrollTop;
+      chatLimit+=older.length;
+      el.insertAdjacentHTML('afterend',older.map(chatMessageHTML).join(''));
+      if(chatLimit>=state.chats.length)el.remove();
+      renderChatMath(scroll);
+      scroll.scrollTo({top:top+scroll.scrollHeight-before,behavior:'instant'});
+      break;
+    }
+    case 'coach-slot': {
+      const slot=state.chats.at(-1)?.context?.slot;
+      if(slot)openEventSheet(null,{...slot,category:'personal'});
+      break;
+    }
     case 'chat-starter':
+      if(ui.busy)break;
+      if($('#chatInput')?.value.trim()){showToast('输入框里还有草稿，请先发送或清空');break;}
       if (ds.mode === 'wrong') {
         ui.wrongMode = true;
         renderView();
