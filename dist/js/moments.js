@@ -1,3 +1,4 @@
+import { shuffled, launch, upcoming } from './playroom.js?v=79';
 import { addDays, toISODate, weekdayCN } from './parser.js';
 import { icon } from './icons.js?v=69';
 
@@ -41,19 +42,10 @@ const vocabulary = [
   ['widespread','广泛的，普遍的','widespread support'],
 ];
 
-function shuffled(items) {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 export function activity(state, now = new Date()) {
   const days = new Map();
   function day(date) {
-    if (!days.has(date)) days.set(date, { date, tasks:0, minutes:0, reviews:0, words:0 });
+    if (!days.has(date)) days.set(date, { date, tasks:0, minutes:0, reviews:0, words:0, games:0 });
     return days.get(date);
   }
   for (const event of state.events) if (event.done) day(event.date).tasks++;
@@ -62,9 +54,10 @@ export function activity(state, now = new Date()) {
     for (const review of question.reviews || []) day(toISODate(new Date(review.at))).reviews++;
   }
   for (const round of state.wordRounds || []) day(round.date).words += Number(round.count) || 0;
+  for (const round of state.playRounds || []) day(round.date).games++;
   const recent = Array.from({ length:28 }, (_, i) => day(toISODate(addDays(now, i - 27))));
   for (const item of days.values()) {
-    item.score = item.tasks + Math.ceil(item.minutes / 15) + item.reviews + item.words;
+    item.score = item.tasks + Math.ceil(item.minutes / 15) + item.reviews + item.words + item.games;
   }
   let streak = 0;
   let cursor = recent.at(-1).score ? now : addDays(now, -1);
@@ -76,12 +69,14 @@ export function activity(state, now = new Date()) {
 }
 
 function describe(day) {
-  return `${day.date.slice(5).replace('-', '/')} · 完成 ${day.tasks} 项 · 专注 ${day.minutes} 分 · 复习 ${day.reviews} 次 · 拼写 ${day.words} 词`;
+  return `${day.date.slice(5).replace('-', '/')} · 完成 ${day.tasks} 项 · 专注 ${day.minutes} 分 · 复习 ${day.reviews} 次 · 拼写 ${day.words} 词 · 挑战 ${day.games} 局`;
 }
 
 function milestones(state) {
   const rounds = state.wordRounds || [];
   return [
+    ['心算家','独立解出 24 点',(state.playRounds||[]).some(r=>r.mode==='math' && r.perfect),'target'],
+    ['神配合','配对零失误',(state.playRounds||[]).some(r=>['bits','words'].includes(r.mode) && r.perfect),'layers'],
     ['启程','完成 1 项日程',state.events.some(e => e.done),'check'],
     ['入定','累计专注 60 分钟',(state.focusSessions || []).reduce((n,s) => n + Number(s.minutes),0) >= 60,'timer'],
     ['温故','累计复习 10 次',state.questions.reduce((n,q) => n + (q.reviews?.length || 0),0) >= 10,'book'],
@@ -89,9 +84,18 @@ function milestones(state) {
   ];
 }
 
-export function openMoments(state, openSheet, save, toast) {
+export function openMoments(state, openSheet, save, toast, edit) {
   const { recent, streak } = activity(state);
   const badges = milestones(state);
+  const next = upcoming(state.events)[0];
+  const tiles = [
+    ['dates','考试倒计时',next ? (next.days ? '最近还有 '+next.days+' 天' : '今天有安排') : '考试与截止日','calendar'],
+    ['plan','找空档','安排 15–90 分钟','clock'],
+    ['math','24 点','四张牌算出 24','target'],
+    ['words','英汉配对','单词与释义','book'],
+    ['bits','进制配对','二、八、十六进制','layers'],
+    ['spell','四级拼写','每轮 5 词','edit']
+  ];
   const active = recent.filter(day => day.score).length;
   const rounds = state.wordRounds || [];
   const best = rounds.filter(r => r.count === 5).reduce((n,r) => Math.max(n,r.correct),0);
@@ -105,11 +109,16 @@ export function openMoments(state, openSheet, save, toast) {
     <div class="moments">
       <div class="memory-scene"><span>近 28 天 · 活跃 ${active} 天</span>
         <strong>连续学习 ${streak} 天</strong>
-        <span>${recent.at(-1).score ? '今天已点亮' : '完成日程、专注、复习或拼写即可点亮今天'}</span>
+        <span>${recent.at(-1).score ? '今天已点亮' : '完成日程、专注、复习或挑战即可点亮今天'}</span>
       </div>
-      <section><h3>四级拼写挑战</h3>
+      <div class="play-tiles">${tiles.map(([mode,title,hint,symbol])=>{
+        const roundsForMode=(state.playRounds||[]).filter(r=>r.mode===mode);
+        const text=roundsForMode.length ? '最快 '+Math.min(...roundsForMode.map(r=>Number(r.seconds)))+' 秒 · '+roundsForMode.length+' 局' : hint;
+        return `<button type="button" data-play="${mode}">${icon(symbol,19)}<b>${title}</b><small>${text}</small></button>`;
+      }).join('')}</div>
+      <section><h3>四级拼写记录</h3>
         <p>每轮 5 词 · ${rounds.length ? `最高 ${best} / 5 · 已完成 ${rounds.length} 轮` : '看释义写单词，答完看搭配'}</p>
-        <div class="word-actions"><button class="btn btn--primary" id="playWords" type="button">开始挑战 ${icon('arrow',15)}</button>
+        <div class="word-actions">
         ${retry.length ? `<button class="btn btn--soft" id="retryWords" type="button">重练错词（${retry.length}）</button>` : ''}</div>
       </section>
       <section><h3>学习日历</h3>
@@ -117,7 +126,7 @@ export function openMoments(state, openSheet, save, toast) {
         ${recent.map((d,i) => `<button type="button" data-day="${i}" data-heat="${Math.min(3,Math.ceil(d.score / 2))}" aria-label="${describe(d)}" aria-pressed="${i===27}">${Number(d.date.slice(-2))}</button>`).join('')}</div>
         <p id="dayDetail" aria-live="polite">${describe(recent.at(-1))}</p>
       </section>
-      <section><h3>成就印章 · ${badges.filter(b => b[2]).length} / 4</h3>
+      <section><h3>成就印章 · ${badges.filter(b => b[2]).length} / ${badges.length}</h3>
         <div class="stamps">${badges.map(([title,goal,earned,symbol]) => `<div class="${earned ? 'earned' : ''}">${icon(earned ? symbol : 'lock',20)}<b>${title}</b><small>${goal}</small></div>`).join('')}</div>
       </section>
     </div>`});
@@ -129,7 +138,7 @@ export function openMoments(state, openSheet, save, toast) {
     button.setAttribute('aria-pressed','true');
     root.querySelector('#dayDetail').textContent = describe(recent[Number(button.dataset.day)]);
   };
-  const back = () => openMoments(state, openSheet, save, toast);
+  const back = () => openMoments(state, openSheet, save, toast, edit);
   function play(pack) {
     let index = 0;
     const solved = [], missed = [];
@@ -204,6 +213,10 @@ export function openMoments(state, openSheet, save, toast) {
     };
     promptWord();
   }
-  root.querySelector('#playWords').onclick = () => play(shuffled(vocabulary).slice(0,5));
+  root.querySelectorAll('[data-play]').forEach(button=>button.onclick=()=>{
+    const mode=button.dataset.play;
+    if (mode==='spell') play(shuffled(vocabulary).slice(0,5));
+    else launch(mode,{state,openSheet,save,back,vocabulary,edit});
+  });
   if (retry.length) root.querySelector('#retryWords').onclick = () => play(shuffled(retry).slice(0,5));
 }

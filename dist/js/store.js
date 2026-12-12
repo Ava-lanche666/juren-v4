@@ -316,6 +316,7 @@ export async function mergeState(incoming) {
     chats: chats.list,
     focusSessions: focus.list,
     wordRounds: rounds.list,
+    playRounds: mergeArrays(cur.playRounds || [], inc.playRounds || [], 'play').list,
     profile: {
       ...cur.profile,
       learner,

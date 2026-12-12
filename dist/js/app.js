@@ -1,4 +1,4 @@
-import { openMoments } from './moments.js?v=78';
+import { openMoments } from './moments.js?v=79';
 import { repeatDates, weekSummary } from './week-tools.js?v=77';
 import { makeDayPlans } from './day-plan.js?v=61';
 /* 聚仁 · 应用主逻辑
@@ -8,7 +8,7 @@ import { makeDayPlans } from './day-plan.js?v=61';
 import { bindMusicDock } from './music-dock.js?v=77';
 import { bindDockLens } from './dock-lens.js?v=65';
 import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=72';
-import * as store from './store.js?v=78';
+import * as store from './store.js?v=79';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
 import * as remember from './remember.js';
@@ -2423,11 +2423,11 @@ function openEventSheet(existing = null, defaults = {}) {
   const start = defaults.start || (isToday(date) ? hhmmOf(nextQuarter) : '09:00');
   const ev = existing || {
     id: '',
-    title: '',
+    title: defaults.title || '',
     date,
     start,
     end: defaults.end || hhmmOf(minutesOf(start) + 60),
-    category: 'activity',
+    category: defaults.category || 'activity',
     location: '',
     notes: '',
     importance: 'normal',
@@ -3143,7 +3143,7 @@ async function handleAction(action, ds = {}, el = null) {
       break;
     }
     case 'moments':
-      openMoments(state, openSheet, store.flush, showToast);
+      openMoments(state, openSheet, store.flush, showToast, openEventSheet);
       break;
     case 'daily-focus':
       if (!state.modules.focus) {
