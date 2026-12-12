@@ -1,3 +1,4 @@
+import { openMoments } from './moments.js?v=78';
 import { repeatDates, weekSummary } from './week-tools.js?v=77';
 import { makeDayPlans } from './day-plan.js?v=61';
 /* 聚仁 · 应用主逻辑
@@ -7,7 +8,7 @@ import { makeDayPlans } from './day-plan.js?v=61';
 import { bindMusicDock } from './music-dock.js?v=77';
 import { bindDockLens } from './dock-lens.js?v=65';
 import { openStudyTool, bindDocumentConverter, converterHTML } from './study-tools.js?v=72';
-import * as store from './store.js?v=50';
+import * as store from './store.js?v=78';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
 import * as remember from './remember.js';
@@ -1229,6 +1230,7 @@ function timelineHTML() {
       <section class="study-launcher" aria-labelledby="studyLauncherTitle">
         <h3 id="studyLauncherTitle">学习工具</h3>
         <div class="study-launcher-buttons">
+          <button class="btn btn--soft" type="button" data-action="moments">${icon('spark',17)} 拾光</button>
           <button class="btn btn--soft" type="button" data-action="daily-focus">${icon('timer',16)} 专注舱</button>
           <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
           <button class="btn btn--soft" type="button" data-action="study-converter" aria-controls="documentTool">${icon('upload', 16)} 文档转换</button>
@@ -3140,6 +3142,9 @@ async function handleAction(action, ds = {}, el = null) {
       else showToast('已完成，可在今日计划中撤销');
       break;
     }
+    case 'moments':
+      openMoments(state, openSheet, store.flush, showToast);
+      break;
     case 'daily-focus':
       if (!state.modules.focus) {
         state.modules.focus = true;

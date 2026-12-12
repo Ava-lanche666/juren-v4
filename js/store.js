@@ -295,6 +295,7 @@ export async function mergeState(incoming) {
   const events = mergeArrays(cur.events || [], inc.events || [], 'ev');
   const questions = mergeArrays(cur.questions || [], inc.questions || [], 'q');
   const chats = mergeArrays(cur.chats || [], inc.chats || [], 'chat');
+  const rounds = mergeArrays(cur.wordRounds || [], inc.wordRounds || [], 'words');
   const focus = mergeArrays(cur.focusSessions || [], inc.focusSessions || [], 'focus');
   const learner = {
     ...cur.profile.learner,
@@ -314,6 +315,7 @@ export async function mergeState(incoming) {
     questions: questions.list,
     chats: chats.list,
     focusSessions: focus.list,
+    wordRounds: rounds.list,
     profile: {
       ...cur.profile,
       learner,
