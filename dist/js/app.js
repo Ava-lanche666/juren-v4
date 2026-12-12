@@ -10,7 +10,7 @@ import * as store from './store.js?v=50';
 import { levelInfo, levelOf } from './levels.js';
 import { fontSizeControlHTML, glassFracturePickerHTML, initTheme, themePickerHTML } from './theme.js?v=63';
 import * as remember from './remember.js';
-import { icon, weatherMeta, weatherIcon, weatherTip } from './icons.js?v=69';
+import { icon, weatherMeta, weatherIcon } from './icons.js?v=69';
 import {
   addDays, buildICS, EVENT_CATEGORIES, findConflicts, hhmmOf, layoutDay,
   minutesOf, parseCSV, parseICS, parseScheduleText, startOfWeek, toISODate, weekdayCN,
@@ -136,6 +136,7 @@ const ui = {
   weekStart: startOfWeek(new Date()),
   selectedDay: todayISO(),
   filter: 'all',
+  bookSearch: '',
   wrongMode: false,
   wrongPhoto: null,
   ocrPhoto: null,
@@ -367,10 +368,10 @@ function renderAuthMode(mode) {
   $('#loginFields').hidden = isCreate;
   $('#createFields').hidden = !isCreate;
   $('#authKicker').textContent = isCreate ? 'CREATE YOUR SPACE' : 'WELCOME BACK';
-  $('#authTitle').textContent = isCreate ? '建一个只属于你的空间' : '回到你的学习空间';
+  $('#authTitle').textContent = isCreate ? '创建学习空间' : '回到你的学习空间';
   $('#authSub').textContent = isCreate
-    ? '先设一个密码。它不会离开这台设备，也不会被我们知道。'
-    : '输入密码，解开只属于你的本地保险箱。';
+    ? '数据加密保存在当前浏览器。请记好密码，换设备前先备份。'
+    : '输入密码，继续上次的学习。';
   $('#authSubmit span').textContent = isCreate ? '创建并进入' : '解锁空间';
   $('#authSwitch').textContent = isCreate ? '已有空间，去登录' : '创建新空间';
   $('#authSwitch').dataset.mode = isCreate ? 'login' : 'create';
@@ -504,8 +505,8 @@ function renderShell() {
 
 function nextEventLabel() {
   const next = getNextEvent();
-  if (!next) return '今天没有下一件事';
-  return `${next.start} ${next.title}`;
+  if (!next) return '暂无后续日程';
+  return `${relativeDay(next.date)} ${next.start} ${next.title}`;
 }
 
 function updateTopbar() {
@@ -550,6 +551,8 @@ function navigate(view, replace = false) {
 function renderView() {
   if (!state) return;
   const root = $('#viewRoot');
+  const changedPage = root.dataset.page !== ui.view;
+  root.dataset.page = ui.view;
   const preserveCoachScroll = ui.view === 'coach' && !!root.querySelector('.coach-page');
   const pageY = preserveCoachScroll ? window.scrollY : 0;
   const composerY = preserveCoachScroll ? root.querySelector('.composer')?.scrollTop : null;
@@ -572,6 +575,7 @@ function renderView() {
     requestAnimationFrame(scrollChat);
   } else if (ui.view === 'book') root.innerHTML = bookHTML();
   else root.innerHTML = settingsHTML();
+  if (changedPage) root.querySelector('.view')?.classList.add('is-entering');
   if (ui.view === 'settings') refreshAiStatus();
   updateTopbar();
 }
@@ -612,8 +616,20 @@ function showQuestionMath(root, source) {
 
 function startClock() {
   clearInterval(ui.clockTimer);
+  let clockDate = todayISO();
   ui.clockTimer = setInterval(() => {
     if (!state) return;
+    if (clockDate !== todayISO()) {
+      const wasThisWeek = toISODate(ui.weekStart) === toISODate(startOfWeek(parseLocal(clockDate)));
+      clockDate = todayISO();
+      if (wasThisWeek) {
+        ui.weekStart = startOfWeek(new Date());
+        ui.selectedDay = clockDate;
+      }
+      renderShell();
+      if (ui.view === 'timeline' || ui.view === 'book') renderView();
+      scheduleEventAlarms();
+    }
     const dot = $('.now-line');
     if (dot) {
       const min = currentTimeMinutes();
@@ -626,7 +642,10 @@ function startClock() {
     checkDueAlarms();
     if (ui.view === 'timeline') {
       const count = $('#nextCountdown');
-      if (count) count.innerHTML = nextCountdownHTML();
+      if (count && count.dataset.next !== getNextEvent()?.id) {
+        renderShell();
+        renderView();
+      } else if (count) count.innerHTML = nextCountdownHTML();
     }
   }, 30000);
 }
@@ -671,7 +690,7 @@ async function requestNotificationPermission() {
     if (ok) {
       state.profile.settings.notifyEnabled = true;
       store.persistSoon();
-      await bridge.scheduleNative(state.events);
+      await bridge.scheduleNative(state.events.filter(ev => !ev.done));
       showToast('系统闹钟已开启：重要日程到点会通知你');
     } else {
       showToast('没有拿到通知权限，请在系统设置里允许聚仁通知', 'error');
@@ -713,7 +732,7 @@ function checkDueAlarms() {
   const now = Date.now();
   for (const ev of state.events) {
     const minutes = Number(ev.alarm || 0);
-    if (!minutes || !ev.date || !ev.start || ev.alarmFiredAt) continue;
+    if (ev.done || !minutes || !ev.date || !ev.start || ev.alarmFiredAt) continue;
     const at = parseLocal(ev.date, ev.start).getTime() - minutes * 60000;
     if (at <= now && now - at < 15 * 60000) {
       const importance = IMPORTANCE[ev.importance] || IMPORTANCE.normal;
@@ -729,7 +748,7 @@ function scheduleEventAlarms() {
   clearAlarmTimers();
   if (!state) return;
   if (isNativeApp()) {
-    nativeBridge().then((bridge) => bridge?.scheduleNative(state.events))
+    nativeBridge().then((bridge) => bridge?.scheduleNative(state.events.filter(ev => !ev.done)))
       .catch((err) => console.warn('[juren] native schedule', err));
     return;
   }
@@ -737,7 +756,7 @@ function scheduleEventAlarms() {
   const now = Date.now();
   for (const ev of state.events) {
     const minutes = Number(ev.alarm || 0);
-    if (!minutes || !ev.date || !ev.start) continue;
+    if (ev.done || !minutes || !ev.date || !ev.start) continue;
     const at = parseLocal(ev.date, ev.start).getTime() - minutes * 60000;
     if (ev.alarmFiredAt && new Date(ev.alarmFiredAt).getTime() >= at) continue;
     const delay = at - now;
@@ -754,7 +773,7 @@ function scheduleEventAlarms() {
 async function showEventNotification(ev) {
   if (!state || isNativeApp() || !notificationSupported()) return;
   if (Notification.permission !== 'granted') return;
-  if (ev.alarmFiredAt) return;
+  if (ev.done || ev.alarmFiredAt) return;
   const importance = IMPORTANCE[ev.importance] || IMPORTANCE.normal;
   const title = `聚仁 · ${importance.label}日程`;
   const body = `${ev.start} ${ev.title}${ev.location ? ` · ${ev.location}` : ''}`;
@@ -817,7 +836,7 @@ function focusStripHTML() {
       <div class="focus-label">${icon('timer', 15)} 专注舱</div>
       <b id="focusClock">${focusClockText()}</b>
       <label class="focus-duration">时长 <input id="focusMinutes" type="number" inputmode="numeric" min="1" max="180" step="1" value="${ui.focus.total / 60}" ${ui.focus.running ? 'disabled' : ''} aria-label="专注时长，分钟"> 分钟</label>
-      <button class="btn btn--sm btn--primary" data-action="focus-toggle" type="button">${ui.focus.running ? '暂停' : `开始 ${ui.focus.total / 60} 分钟`}</button>
+      <button class="btn btn--sm btn--primary" data-action="focus-toggle" type="button">${ui.focus.running ? '暂停' : ui.focus.remaining < ui.focus.total ? '继续' : `开始 ${ui.focus.total / 60} 分钟`}</button>
       <button class="btn btn--sm btn--ghost" data-action="focus-reset" type="button">重置</button>
       <span class="focus-meta">今天 ${minutes} 分钟 · ${sessions.length} 段</span>
     </div>`;
@@ -894,8 +913,9 @@ function toggleFocus() {
     ui.focus.timer = null;
   } else {
     ui.focus.running = true;
+    const endsAt = Date.now() + ui.focus.remaining * 1000;
     ui.focus.timer = setInterval(() => {
-      ui.focus.remaining -= 1;
+      ui.focus.remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       const el = $('#focusClock');
       if (el) el.textContent = focusClockText();
       if (ui.focus.remaining <= 0) {
@@ -944,6 +964,12 @@ async function lockApp(auto = false) {
   clearInterval(ui.focus.timer);
   ui.focus.running = false;
   ui.focus.timer = null;
+  ui.filter = 'all';
+  ui.bookSearch = '';
+  delete $('#viewRoot').dataset.page;
+  ui.focus.remaining = ui.focus.total;
+  closeSheet();
+  $('#sheetBody').replaceChildren();
   await store.lock();
   try {
     await remember.clearRemembered();
@@ -1116,13 +1142,18 @@ function timelineHTML() {
   const todayWeather = weatherFor(state.weather, todayISO());
   const twMeta = weatherMeta(todayWeather.code);
   const next = getNextEvent();
-  const nextStart = next ? parseLocal(next.date, next.start) : null;
   const nextRel = next ? relativeDay(next.date) : '';
 
-  const headline = isCurrentWeek ? '这周，留点余量。' : '把下一周，先摆出来。';
+  const today = todayISO();
+  const tasks = todayTasks();
+  const complete = tasks.filter(event => event.done).length;
+  const due = dueQuestions().length;
+  const reviewed = state.questions.filter(q => q.reviews?.some(r =>
+    r.at && toISODate(new Date(r.at)) === today)).length;
+  const headline = isCurrentWeek ? `第 ${isoWeek(start)} 周` : `${fmtShort(startISO)} — ${fmtShort(endISO)}`;
   const summary = weekEvents.length
     ? `${weekEvents.length} 个日程 · ${deadlines} 个截止 · ${conflicts.length ? `${conflicts.length} 处时间冲突` : '没有冲突'}`
-    : '这一周还空着。先放三件最重要的事，再让通知住进来。';
+    : '本周暂无安排';
 
   const nextCard = next ? `
     <article class="next-card">
@@ -1135,14 +1166,18 @@ function timelineHTML() {
           <p>${esc(nextRel)}${next.location ? ` · ${esc(next.location)}` : ''}${next.end && next.end !== next.start ? ` · ${durationLabel(next.start, next.end)}` : ''}${next.importance && next.importance !== 'normal' ? ` · <b class="imp-text">${IMPORTANCE[next.importance]?.label || '重要'}</b>` : ''}</p>
         </div>
       </div>
-      <div class="next-count" id="nextCountdown">${nextStart ? nextCountdownHTML() : ''}</div>
+      <div class="next-count" id="nextCountdown" data-next="${esc(next.id)}">${nextCountdownHTML()}</div>
+      <div class="next-actions">
+        <button type="button" data-action="open-event" data-id="${esc(next.id)}">查看日程</button>
+        ${next.date === today ? `<button type="button" data-action="finish-event" data-id="${esc(next.id)}">${icon('check',16)} 完成</button>` : ''}
+      </div>
     </article>` : `
     <article class="next-card">
       <span class="fracture-skin" aria-hidden="true"></span>
       <p class="eyebrow eyebrow--light">接下来</p>
       <div class="next-empty">
-        <h3>这周还没有下一件事。</h3>
-        <p>先放一件真正重要的事，其他的可以慢慢来。</p>
+        <h3>${tasks.length && complete === tasks.length ? '今天的计划已完成' : '接下来，想学什么？'}</h3>
+        <p>${due ? `有 ${due} 道错题等你复习` : '挑一件事，给它留出时间。'}</p>
       </div>
       <button class="btn btn--sm btn--ghost next-add-button" data-action="add-event" type="button">${icon('plus', 14)} 添加日程</button>
     </article>`;
@@ -1151,7 +1186,6 @@ function timelineHTML() {
     <section class="view timeline-page">
       <div class="timeline-head">
         <div>
-          <p class="eyebrow">第 ${isoWeek(start)} 周</p>
           <h2>${headline}</h2>
           <p>${summary}</p>
         </div>
@@ -1162,42 +1196,30 @@ function timelineHTML() {
         </div>
       </div>
 
+      <div class="hero-grid">
+        ${nextCard}
+
+        <section class="today-panel" aria-label="今日学习进度">
+          <div class="today-row"><h3>今日计划</h3><strong>${complete} / ${tasks.length}</strong></div>
+          <progress aria-label="今日日程完成数" value="${complete}" max="${tasks.length || 1}"></progress>
+          <button type="button" class="daily-link" data-action="daily-list">
+            <span>${icon('check',18)} ${tasks.length ? `剩余 ${tasks.length - complete} 项` : '安排今天'}</span>${icon('chevronRight',15)}
+          </button>
+          <button type="button" class="daily-link" data-action="${due ? 'practice' : state.questions.length ? 'all-questions' : 'go-coach-photo'}">
+            <span>${icon('book',18)} ${due ? `复习 ${due} 道错题` : state.questions.length ? '查看错题本' : '记录第一道错题'}</span>
+            <small>${reviewed ? `已练 ${reviewed} 题` : ''}${icon('chevronRight',15)}</small>
+          </button>
+        </section>
+      </div>
+      ${focusStripHTML()}
       <section class="study-launcher" aria-labelledby="studyLauncherTitle">
         <h3 id="studyLauncherTitle">学习工具</h3>
         <div class="study-launcher-buttons">
+          <button class="btn btn--soft" type="button" data-action="daily-focus">${icon('timer',16)} 专注舱</button>
           <button class="btn btn--soft" type="button" data-action="study-calculator"><span aria-hidden="true">±</span> 计算器</button>
           <button class="btn btn--soft" type="button" data-action="study-converter" aria-controls="documentTool">${icon('upload', 16)} 文档转换</button>
         </div>
       </section>
-
-      <div class="hero-grid">
-        ${nextCard}
-
-        <article class="metric-card">
-          <div class="metric-top">
-            <div>
-              <p class="metric-label">今日负荷</p>
-              <p class="metric-value">${todayLoad.pct}<small>%</small></p>
-            </div>
-            <div class="ring" style="--p:${todayLoad.pct}"><b>${todayLoad.hours}h</b></div>
-          </div>
-          <p class="metric-note">${todayLoad.count
-            ? `${todayLoad.count} 件事 · 还有约 ${todayLoad.free} 小时空档`
-            : '今天还空着。适合放一件重要但不紧急的事。'}</p>
-        </article>
-
-        <article class="metric-card">
-          <div class="weather-mini-top">
-            <div>
-              <p class="metric-label">今天的天气</p>
-              <p class="weather-mini-temp">${todayWeather.max}°<small> / ${todayWeather.min}°</small></p>
-            </div>
-            <span class="weather-mini-icon">${weatherIcon(todayWeather.code, 28)}</span>
-          </div>
-          <p class="weather-mini-desc">${twMeta.label}${todayWeather.precip >= 30 ? ` · 降水 ${todayWeather.precip}%` : ''}${state.weather?.source === 'demo' ? ' · 示例' : ''}</p>
-          <p class="weather-mini-tip">${weatherTip(todayWeather.code, todayWeather.precip)}</p>
-        </article>
-      </div>
 
       ${plans.length ? `<details class="day-plan-card">
         <summary>每日时间安排建议</summary>
@@ -1208,7 +1230,6 @@ function timelineHTML() {
           ${day.focus ? `<p><b>${day.focus.start}–${day.focus.end}</b> ${esc(day.focus.label)}</p>` : `<p>${day.past ? '当天已过' : '学习时段内无合适空档'}</p>`}
         </article>`).join('')}</div>
       </details>` : ''}
-      ${motivationQuoteHTML()}
       <div class="mobile-glance" aria-label="今日概览">
         <div class="glance-item">
           <span>今日负荷</span>
@@ -1222,8 +1243,6 @@ function timelineHTML() {
           <small>${twMeta.label}${todayWeather.precip >= 30 ? ` · 降水 ${todayWeather.precip}%` : ''}</small>
         </div>
       </div>
-
-      ${focusStripHTML()}
 
       <div class="timeline-toolbar">
         <div class="week-nav">
@@ -1266,6 +1285,7 @@ function timelineHTML() {
         </div>
       </div>
       ${timelineAgendaHTML(days, weekEvents)}
+      ${motivationQuoteHTML()}
     </section>`;
 }
 
@@ -1283,8 +1303,8 @@ function timelineAgendaHTML(days, weekEvents) {
           <button class="agenda-add" data-action="add-event-day" data-date="${iso}" type="button" aria-label="在${weekdayCN(day)}添加日程">${icon('plus', 17)}</button>
         </div>
         <div class="agenda-events">
-          ${events.length ? events.map((event) => `<button class="agenda-event" data-action="open-event" data-id="${esc(event.id)}" type="button" style="--event-color:${CATEGORY_TONE[event.category] || CATEGORY_TONE.personal}">
-            <span class="agenda-time">${esc(event.start)}</span><span class="agenda-event-info"><b>${esc(event.title)}</b><small>${esc(CATEGORY_NAMES[event.category] || '日程')}${event.location ? ` · ${esc(event.location)}` : ''}</small></span>${event.importance === 'critical' ? '<span class="agenda-important">重点</span>' : ''}
+          ${events.length ? events.map((event) => `<button class="agenda-event ${event.done ? 'is-done' : ''}" data-action="open-event" data-id="${esc(event.id)}" type="button" style="--event-color:${CATEGORY_TONE[event.category] || CATEGORY_TONE.personal}">
+            <span class="agenda-time">${esc(event.start)}</span><span class="agenda-event-info"><b>${event.done ? '✓ ' : ''}${esc(event.title)}</b><small>${esc(CATEGORY_NAMES[event.category] || '日程')}${event.location ? ` · ${esc(event.location)}` : ''}</small></span>${event.importance === 'critical' ? '<span class="agenda-important">重点</span>' : ''}
           </button>`).join('') : '<p class="agenda-empty">这一天还没有安排，可以留白，也可以添加一件重要的事。</p>'}
         </div>
       </section>`;
@@ -1334,7 +1354,7 @@ function timelineLaneHTML(day, index, conflicts, selectedDate) {
       title="${esc(`${ev.start}–${ev.end} ${ev.title}${ev.location ? ` @ ${ev.location}` : ''}${importance !== 'normal' ? ` · ${IMPORTANCE[importance]?.label}` : ''}`)}"
       aria-label="${esc(`${ev.title}，${ev.start} 到 ${ev.end}${ev.location ? `，地点 ${ev.location}` : ''}`)}">
       <span class="ev-time">${esc(ev.start)}</span>
-      <span class="ev-title">${esc(ev.title)}</span>
+      <span class="ev-title">${ev.done ? '✓ ' : ''}${esc(ev.title)}</span>
       ${importance !== 'normal' ? `<span class="ev-star" title="${IMPORTANCE[importance]?.label || '重要'}日程">${importance === 'critical' ? '!!' : '★'}</span>` : ''}
       ${isConflict ? '<span class="conflict-mark" title="与另一项日程重叠">!</span>' : ''}
     </button>`;
@@ -1373,7 +1393,7 @@ function timelineLaneHTML(day, index, conflicts, selectedDate) {
 
 function coachHTML() {
   const total = state.questions.length;
-  const due = state.questions.filter((q) => q.nextReview && q.nextReview <= todayISO()).length;
+  const due = dueQuestions().length;
   const isServer = state.profile.settings.aiMode === 'server';
   const isDirect = state.profile.settings.aiMode === 'direct';
   return `
@@ -1885,10 +1905,85 @@ async function sendChat() {
    错题本
    ========================================================= */
 
+function todayTasks() {
+  const today = todayISO();
+  return state.events.filter(event => event.date === today)
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function openTodayList(focusId) {
+  const tasks = todayTasks();
+  const remaining = tasks.filter(event => !event.done).length;
+  openSheet({
+    title: '今日计划',
+    kicker: fmtDate(todayISO(), true),
+    body: `<div class="task-list">
+      <p aria-live="polite">${remaining ? `还有 ${remaining} 项` : '今天的计划已完成'}</p>
+      ${tasks.map(event => `<div class="task-row">
+        <button type="button" data-action="toggle-task" data-id="${esc(event.id)}"
+          aria-label="${esc(event.title)}，已完成" aria-pressed="${Boolean(event.done)}">${icon('check',18)}</button>
+        <button type="button" data-action="open-event" data-id="${esc(event.id)}">
+          <b>${esc(event.title)}</b><small>${esc(event.start)} – ${esc(event.end)} ${esc(event.location || '')}</small>
+        </button>
+      </div>`).join('')}
+      <button class="btn btn--primary" type="button" data-action="add-event-day" data-date="${todayISO()}">添加今日日程</button>
+    </div>`,
+  });
+  $$('[data-action="toggle-task"]').find(button => button.dataset.id === focusId)?.focus();
+}
+
+function dueQuestions() {
+  const today = todayISO();
+  return state.questions.filter(q => q.nextReview && q.nextReview <= today)
+    .sort((a,b) => a.nextReview.localeCompare(b.nextReview) || masteryOf(a) - masteryOf(b));
+}
+
+function practiceQuestion(qid, reveal = false) {
+  const due = dueQuestions();
+  const q = due[0];
+  if (!q) {
+    openSheet({title:'今日复习已完成', body:`<p class="session-end">本轮结果已记录。下次复习时间可在错题本查看。</p>
+      <button type="button" class="btn btn--primary" data-action="close-sheet">完成</button>`});
+    return;
+  }
+  const show = reveal && q.id === qid;
+  const answer = q.correctAnswer || q.analysis?.memory || (q.analysis?.engine !== 'image' && q.analysis?.summary) || '还没有参考答案，请对照原题自行核对。';
+  openSheet({
+    title: `${q.subject} · 剩余 ${due.length} 题`,
+    kicker: '今日复习',
+    body: `<section class="practice">
+      <p id="practiceText">${esc(q.text)}</p>
+      ${q.imageDataUrl ? `<img class="detail-question-photo" src="${esc(q.imageDataUrl)}" alt="错题原图">` : ''}
+      ${show ? `<div class="practice-answer"><b>${q.correctAnswer ? '参考答案' : '复习提示'}</b><p id="practiceAnswer">${esc(answer)}</p></div>
+        <div class="review-actions">
+          <button type="button" class="btn btn--ghost" data-action="grade" data-id="${esc(q.id)}" data-result="again">明天再练</button>
+          <button type="button" class="btn btn--primary" data-action="grade" data-id="${esc(q.id)}" data-result="good">做对了</button>
+        </div>` : `<button type="button" class="btn btn--primary" data-action="reveal" data-id="${esc(q.id)}">核对答案</button>`}
+    </section>`,
+  });
+  showQuestionMath($('#practiceText'),q.text || '');
+  if (show) showQuestionMath($('#practiceAnswer'), answer);
+  $('#sheetTitle').setAttribute('tabindex','-1');
+  $('#sheetTitle').focus({preventScroll:true});
+}
+
+function bookResults() {
+  const query = ui.bookSearch.trim().toLowerCase();
+  const list = ui.filter === 'due' ? dueQuestions() : state.questions
+    .filter(q => ui.filter === 'all' || q.subject === ui.filter)
+    .sort((a,b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const matches = query ? list.filter(q =>
+    [q.subject, q.text, q.errorType, q.correctAnswer, q.myAnswer, ...(q.tags || [])]
+      .join(' ').toLowerCase().includes(query)) : list;
+  if (matches.length) return `<div class="book-grid">${matches.map(questionCardHTML).join('')}</div>`;
+  return `<div class="empty-state"><h3>${query ? '未找到匹配的错题' : '当前筛选下没有错题'}</h3>
+    <button class="btn btn--soft" type="button" data-action="all-questions">查看全部错题</button></div>`;
+}
+
 function bookHTML() {
   const total = state.questions.length;
   const level = levelInfo(Math.max(state.meta?.questionTotalAdded || 0, state.questions.length));
-  const due = state.questions.filter((q) => q.nextReview && q.nextReview <= todayISO()).length;
+  const due = dueQuestions().length;
   const avg = total ? Math.round(state.questions.reduce((s, q) => s + masteryOf(q), 0) / total) : 0;
   const subjects = [...new Set(state.questions.map((q) => q.subject))];
   const filters = [
@@ -1896,17 +1991,12 @@ function bookHTML() {
     { key: 'due', label: `待复习 ${due || ''}`.trim() },
     ...subjects.map((s) => ({ key: s, label: s })),
   ];
-  let list = [...state.questions].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  if (ui.filter === 'due') list = list.filter((q) => q.nextReview && q.nextReview <= todayISO());
-  else if (ui.filter !== 'all') list = list.filter((q) => q.subject === ui.filter);
-
   return `
     <section class="view book-page">
       <div class="page-lead">
         <div>
-          <p class="eyebrow">ERROR BOOK / 让错误有下文</p>
-          <h2>错题不是收藏，是下一次的判断。</h2>
-          <p>${total ? `${total} 道错题 · ${due} 道今天到期 · 平均掌握度 ${avg}%` : '还没有错题。去教练那里贴第一道。'}</p>
+          <h2>${due ? `今天复习 ${due} 题` : total ? '今日复习已完成' : '从第一道错题开始'}</h2>
+          <p>${total ? `${total} 道错题 · ${due} 道今天到期 · 平均掌握度 ${avg}%` : '文字和照片都可以录入。'}</p>
         </div>
         ${total ? `<div class="book-stats">
           <div class="book-stat"><b>${total}</b><span>累计错题</span></div>
@@ -1915,6 +2005,11 @@ function bookHTML() {
         </div>` : ''}
       </div>
 
+      <div class="book-controls">
+        ${due ? '<button type="button" class="btn btn--primary" data-action="practice">开始复习</button>' : ''}
+        ${total ? '<button type="button" class="btn btn--soft" data-action="go-coach-photo">录入错题</button>' : ''}
+        ${total ? `<input id="bookSearch" type="search" aria-label="搜索错题" placeholder="搜索题目、答案、标签" value="${esc(ui.bookSearch)}">` : ''}
+      </div>
       <div class="book-level" aria-label="错题等级 ${level.level}，${level.title}，再加 ${level.remaining} 道升级">
         <div class="book-level-seal" aria-hidden="true">${level.level}</div>
         <div class="book-level-content">
@@ -1929,20 +2024,14 @@ function bookHTML() {
         <div class="filter-chips">
           ${filters.map((f) => `<button class="filter-chip ${ui.filter === f.key ? 'is-active' : ''}" data-action="filter" data-filter="${esc(f.key)}" type="button">${esc(f.label)}</button>`).join('')}
         </div>
-        <button class="btn btn--ghost btn--sm" data-action="export-ics" type="button">${icon('download', 14)} 导出日历</button>
       </div>
-      ${list.length ? `<div class="book-grid">${list.map(questionCardHTML).join('')}</div>` : `
-        <div class="empty-state">
-          <span class="empty-icon">${icon('check', 22)}</span>
-          <h3>这个筛选下没有错题</h3>
-          <p>换个筛选，或者去教练那里记录一道新的错题。</p>
-        </div>`}
+      <div id="bookResults">${bookResults()}</div>
       ` : `
       <div class="empty-state">
         <span class="empty-icon">${icon('book', 22)}</span>
         <h3>错题本还是空的</h3>
-        <p>去「错题教练」，点「标记为错题」，把题目、你的答案和正确答案填进去。它会自动进入复习计划。</p>
-        <button class="btn btn--primary" data-action="go-coach" type="button">去贴一道错题 ${icon('arrow', 15)}</button>
+        <p>输入题目或上传照片，明天就能开始第一轮复习。</p>
+        <button class="btn btn--primary" data-action="go-coach-photo" type="button">记录第一题 ${icon('arrow', 15)}</button>
       </div>`}
     </section>`;
 }
@@ -2273,13 +2362,15 @@ function saveOnboarding(skip = false) {
 }
 
 function openEventSheet(existing = null, defaults = {}) {
-  const now = new Date();
+  const date = defaults.date || todayISO();
+  const nextQuarter = Math.min(1439, Math.ceil(currentTimeMinutes() / 15) * 15);
+  const start = defaults.start || (isToday(date) ? hhmmOf(nextQuarter) : '09:00');
   const ev = existing || {
     id: '',
     title: '',
-    date: defaults.date || toISODate(now),
-    start: defaults.start || '09:00',
-    end: defaults.end || '10:00',
+    date,
+    start,
+    end: defaults.end || hhmmOf(minutesOf(start) + 60),
     category: 'activity',
     location: '',
     notes: '',
@@ -2310,6 +2401,7 @@ function openEventSheet(existing = null, defaults = {}) {
         </label>
       </div>
       <label class="field"><span>地点（可选）</span><input id="evLocation" value="${esc(ev.location || '')}" placeholder="A301 / 线上"></label>
+      ${isEdit ? `<label class="event-status"><input type="checkbox" id="evDone" ${ev.done ? 'checked' : ''}> 已完成</label>` : ''}
       <label class="field"><span>备注（可选）</span><textarea id="evNotes" placeholder="要带的东西、和谁一起、临时变化…">${esc(ev.notes || '')}</textarea></label>
       <div class="sheet-actions">
         ${isEdit ? `<button class="btn btn--danger" data-action="delete-event" data-id="${esc(ev.id)}" type="button">${icon('trash', 13)} 删除</button>` : ''}
@@ -2317,7 +2409,7 @@ function openEventSheet(existing = null, defaults = {}) {
         <button class="btn btn--ghost" data-action="close-sheet" type="button">取消</button>
         <button class="btn btn--primary" type="submit">${isEdit ? '保存修改' : '放进时间轴'} ${icon('check', 14)}</button>
       </div>
-      <p class="sheet-note">${isEdit ? '修改会立即写入本地加密仓库。' : `将放在 ${fmtDate(ev.date, true)} ${ev.start}。重要日程可以设置闹钟；网页版需要保持应用打开，导出 .ics 可交给系统日历可靠提醒。`}</p>
+      <p class="sheet-note">${isEdit ? '修改会立即写入本地加密仓库。' : '网页提醒需要保持应用打开。也可在设置中导出日历，使用系统提醒。'}</p>
     </form>`;
   openSheet({ title: isEdit ? '编辑日程' : '新日程', kicker: isEdit ? 'EDIT EVENT' : 'NEW EVENT', body });
   setTimeout(() => $('#evTitle')?.focus(), 80);
@@ -2352,6 +2444,7 @@ function saveEventForm(form) {
     start,
     end,
     category: $('#evCategory').value,
+    done: Boolean($('#evDone')?.checked),
     importance: $('#evImportance').value || 'normal',
     alarm: Number($('#evAlarm').value || 0),
     location: $('#evLocation').value.trim(),
@@ -2376,7 +2469,11 @@ function saveEventForm(form) {
     showToast('已放进时间轴');
   }
   store.persistSoon(0);
-  if (payload.alarm > 0) requestNotificationPermission();
+  if (!payload.done && payload.alarm > 0) requestNotificationPermission();
+  if (ui.view === 'timeline') {
+    ui.weekStart = startOfWeek(parseLocal(date, start));
+    ui.selectedDay = date;
+  }
   scheduleEventAlarms();
   closeSheet();
   renderShell();
@@ -2601,7 +2698,7 @@ function openQuestionSheet(qid) {
   showQuestionMath($('#questionDetailText'), q.text);
 }
 
-function reviewQuestion(qid, result) {
+function reviewQuestion(qid, result, practicing = false) {
   const q = state.questions.find((x) => x.id === qid);
   if (!q) return;
   const good = result === 'good';
@@ -2610,6 +2707,8 @@ function reviewQuestion(qid, result) {
   q.reviews.push({ at: new Date().toISOString(), result: good ? 'good' : 'again' });
   q.nextReview = toISODate(addDays(new Date(), good ? ai.reviewInterval(q.mastery) : 1));
   const learner = state.profile.learner;
+  learner.errorTypes ||= {};
+  learner.tagStats ||= {};
   for (const tag of q.tags || []) {
     const s = learner.tagStats[tag] || { attempts: 0, wrong: 0, lastAt: null };
     s.attempts += 1;
@@ -2620,10 +2719,14 @@ function reviewQuestion(qid, result) {
   if (!good) {
     learner.errorTypes[q.errorType] = (learner.errorTypes[q.errorType] || 0) + 1;
   }
-  store.persistSoon(0);
-  openQuestionSheet(qid);
-  if (ui.view === 'book' || ui.view === 'coach') renderView();
+  store.flush().catch(() => showToast('复习记录未保存，请检查本机空间并重新备份', 'error'));
+  renderView();
   renderShell();
+  if (practicing) {
+    practiceQuestion();
+    return;
+  }
+  openQuestionSheet(qid);
   showToast(good ? '掌握度 +12，下次间隔已拉长' : '已安排明天再复习');
 }
 
@@ -2918,6 +3021,46 @@ async function runOCR() {
 
 async function handleAction(action, ds = {}, el = null) {
   switch (action) {
+    case 'daily-list':
+      if (todayTasks().length) openTodayList();
+      else openEventSheet();
+      break;
+    case 'finish-event':
+    case 'toggle-task': {
+      const event = state.events.find(item => item.id === ds.id);
+      if (!event) break;
+      event.done = action === 'finish-event' || !event.done;
+      store.flush().catch(() => showToast('日程状态未保存，请检查本机空间', 'error'));
+      scheduleEventAlarms();
+      renderShell();
+      renderView();
+      if (action === 'toggle-task') openTodayList(ds.id);
+      else showToast('已完成，可在今日计划中撤销');
+      break;
+    }
+    case 'daily-focus':
+      if (!state.modules.focus) {
+        state.modules.focus = true;
+        store.persistSoon(0);
+        renderView();
+      }
+      $('.focus-strip')?.scrollIntoView({block:'center'});
+      $('[data-action="focus-toggle"]')?.focus({preventScroll:true});
+      break;
+    case 'all-questions':
+      ui.bookSearch = '';
+      ui.filter = 'all';
+      navigate('book');
+      break;
+    case 'practice':
+      practiceQuestion();
+      break;
+    case 'reveal':
+      practiceQuestion(ds.id, true);
+      break;
+    case 'grade':
+      if (dueQuestions()[0]?.id === ds.id) reviewQuestion(ds.id, ds.result, true);
+      break;
     case 'add-event':
       openEventSheet();
       break;
@@ -3138,6 +3281,8 @@ async function handleAction(action, ds = {}, el = null) {
       openStudyTool(openSheet, 'calculator');
       break;
     case 'go-coach-photo':
+      ui.bookSearch = '';
+      ui.filter = 'all';
       ui.wrongMode = true;
       navigate('coach');
       break;
@@ -3305,6 +3450,11 @@ function handleViewKeydown(event) {
 }
 
 function handleViewInput(event) {
+  if (event.target.id === 'bookSearch') {
+    ui.bookSearch = event.target.value;
+    $('#bookResults').innerHTML = bookResults();
+    return;
+  }
   if (event.target.id === 'chatInput') {
     const el = event.target;
     el.style.height = 'auto';
@@ -3391,7 +3541,8 @@ async function handleViewChange(event) {
     ui.focus.total = value * 60;
     ui.focus.remaining = ui.focus.total;
     try { localStorage.setItem('juren.focus.minutes', String(value)); } catch (_) { /* 本次仍有效 */ }
-    renderView();
+    $('#focusClock').textContent = focusClockText();
+    $('[data-action="focus-toggle"]').textContent = `开始 ${value} 分钟`;
   } else if (target.id === 'autoLock') {
     state.profile.settings.autoLockMin = Number(target.value);
     store.persistSoon(0);

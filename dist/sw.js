@@ -3,8 +3,10 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v75';
+const CACHE = 'juren-shell-v76';
 const SHELL = [
+  './assets/dawn.webp',
+  './assets/daily.css?v=76',
   './assets/coach-avatar.webp',
   './assets/fracture.css?v=46',
   './assets/glass.css?v=75',
@@ -29,7 +31,7 @@ const SHELL = [
   './index.html',
   './js/ai.js?v=72',
   './js/coach-local.js?v=72',
-  './js/app.js?v=74',
+  './js/app.js?v=76',
   './js/archive-reader.js?v=66',
   './js/archive-ui.js?v=66',
   './js/archive-worker.js?v=66',
