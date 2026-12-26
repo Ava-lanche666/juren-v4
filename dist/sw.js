@@ -3,11 +3,11 @@
  * 所有业务数据在 localStorage 的加密仓库里，离线也能打开。
  */
 
-const CACHE = 'juren-shell-v83';
+const CACHE = 'juren-shell-v83.1-lean';
+// Optional synthesis modules use the same-origin runtime cache on first use.
 const SHELL = [
   './assets/studio.css?v=83',
   './js/quotes.js?v=83',
-  './js/pop909.js?v=83',
   './js/refraction.js?v=83',
   './assets/atelier.css?v=81.2',
   './js/preferences.js?v=82',
@@ -95,9 +95,6 @@ const SHELL = [
   './js/music-index.js?v=61',
   './js/music-library.js?v=61',
   './js/music-player.js?v=83',
-  './js/music-render-worker.js?v=83',
-  './js/sung-lyrics.js?v=62',
-  './js/vendor/chimera-midi.js?v=60',
   './js/parser.js',
   './js/question-image.js?v=55',
   './js/remember.js',
@@ -116,7 +113,7 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(SHELL.map(path => new Request(new URL(path, self.location.href), {cache:'reload'}))))
+      .then((cache) => cache.addAll(SHELL.map(path => new Request(new URL(path, self.location.href), {cache:'no-cache'}))))
       .then(() => self.skipWaiting()),
   );
 });
